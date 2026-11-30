@@ -1,0 +1,155 @@
+// EBS job:  Applications / 1369 - GSS / Build / GSS Web Build
+// Full name: app/1369/Build/GSS Web Build
+//
+// BUILD ONLY. Produces artifacts/gssweb-iis.zip and archives it in Jenkins.
+// Do NOT copy files into IIS. Do NOT call Ansible. Do NOT deploy.
+//
+// Paste this whole file into the new Pipeline job
+// (Definition: Pipeline script). Swap PLACEHOLDERS first.
+// STEPS: docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+//
+// EBS banner (Build folder): use  agent any  for builds.
+// GSSWeb is classic ASP.NET Web Forms / .NET Framework — not .NET 8/9.
+// Do not retarget. Do not msbuild gssweb.sln (SSRS MSB4226).
+// Do not aspnet_compiler (CS1647).
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        // Pasted script is not "Pipeline script from SCM", so Jenkins
+        // has no default repo. We clone GIT_URL ourselves.
+        skipDefaultCheckout()
+    }
+
+    environment {
+        // --- PLACEHOLDERS (swap these) ---
+        GIT_URL            = 'https://github.com/YourOrg/gss-root.git'
+        GIT_BRANCH         = 'main'
+        GIT_CREDENTIAL_ID  = 'git-repo'
+        COMPONENT_REL      = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
+        SITE_REL           = 'WebV3\\gssweb\\gssweb'
+        ARTIFACT_DIR       = 'artifacts'
+        ARTIFACT_ZIP       = 'gssweb-iis.zip'
+        // ---------------------------------
+    }
+
+    stages {
+        stage('Checkout Git') {
+            steps {
+                echo "Cloning ${env.GIT_URL} branch ${env.GIT_BRANCH}"
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "*/${env.GIT_BRANCH}"]],
+                    userRemoteConfigs: [[
+                        url: env.GIT_URL,
+                        credentialsId: env.GIT_CREDENTIAL_ID
+                    ]]
+                ])
+                bat 'git status -sb && git rev-parse --short HEAD'
+            }
+        }
+
+        stage('Build GSSWebComponent') {
+            steps {
+                powershell '''
+                    $msbuild = @(
+                        'F:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe'
+                    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+                    if (-not $msbuild) {
+                        throw "MSBuild not found on this agent. Open a sibling GSS * Build job → Configure and copy its agent / tool installer. EBS banner says agent any; Windows MSBuild must still be on that node."
+                    }
+                    Write-Host "Using MSBuild: $msbuild"
+
+                    $csproj = Join-Path $env:WORKSPACE $env:COMPONENT_REL
+                    if (-not (Test-Path $csproj)) {
+                        $csproj = Get-ChildItem -Path (Join-Path $env:WORKSPACE "Shared Components") -Filter "GSSWebComponent.csproj" -Recurse -ErrorAction SilentlyContinue |
+                            Where-Object { $_.FullName -notmatch 'Crystal Reports Backup Files' } |
+                            Select-Object -First 1 -ExpandProperty FullName
+                    }
+                    if (-not $csproj -or ($csproj -match 'Crystal Reports Backup Files')) {
+                        throw "GSSWebComponent.csproj not found (skip Crystal Reports Backup Files). Check GIT_URL is gss-root, not DevOpsTool."
+                    }
+
+                    Write-Host "Building $csproj"
+                    & $msbuild $csproj /p:Configuration=Release /t:Build /v:m
+                    if ($LASTEXITCODE -ne 0) { throw "GSSWebComponent msbuild failed: $LASTEXITCODE" }
+
+                    $dll = @(
+                        (Join-Path (Split-Path $csproj) "bin\\Release\\GSSWebComponent.dll"),
+                        (Join-Path (Split-Path $csproj) "bin\\Release\\net48\\GSSWebComponent.dll")
+                    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+                    if (-not $dll) { throw "GSSWebComponent.dll not found after build" }
+
+                    $site = Join-Path $env:WORKSPACE $env:SITE_REL
+                    $bin  = Join-Path $site "Bin"
+                    if (-not (Test-Path $site)) { throw "Website folder missing: $site" }
+                    if (-not (Test-Path $bin)) { New-Item -ItemType Directory -Path $bin | Out-Null }
+                    Copy-Item $dll (Join-Path $bin "GSSWebComponent.dll") -Force
+                    Write-Host "Copied $dll -> $bin\\GSSWebComponent.dll"
+                    Write-Host "Skipping gssweb.sln FolderProfile and aspnet_compiler"
+                '''
+            }
+        }
+
+        stage('Package artifact') {
+            steps {
+                powershell '''
+                    $site = Join-Path $env:WORKSPACE $env:SITE_REL
+                    $dll  = Join-Path $site "Bin\\GSSWebComponent.dll"
+                    if (-not (Test-Path $dll)) {
+                        throw "Site Bin\\GSSWebComponent.dll missing. Build stage did not copy the DLL."
+                    }
+
+                    $outDir = Join-Path $env:WORKSPACE $env:ARTIFACT_DIR
+                    New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+                    $stage = Join-Path $outDir "site"
+                    if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+                    New-Item -ItemType Directory -Path $stage | Out-Null
+
+                    Get-ChildItem $site -Force |
+                        Where-Object { $_.Name -notin @('.git','packages') -and $_.Extension -notin @('.sln','.resx') } |
+                        Copy-Item -Destination $stage -Recurse -Force
+
+                    $zip = Join-Path $outDir $env:ARTIFACT_ZIP
+                    if (Test-Path $zip) { Remove-Item $zip -Force }
+                    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+                    $item = Get-Item $zip
+                    Write-Host "Artifact: $($item.FullName)  size=$($item.Length)"
+
+                    $manifest = Join-Path $outDir "build-manifest.json"
+                    $commit = (git -C $env:WORKSPACE rev-parse HEAD).Trim()
+                    @"
+{
+  "application": "GSSWeb",
+  "job": "GSS Web Build",
+  "folder": "app/1369/Build",
+  "type": "iis-zip",
+  "artifact": "$($env:ARTIFACT_ZIP)",
+  "buildNumber": "$($env:BUILD_NUMBER)",
+  "gitCommit": "$commit"
+}
+"@ | Set-Content -Path $manifest -Encoding UTF8
+                    Write-Host "Manifest: $manifest"
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'artifacts/*', fingerprint: true, allowEmptyArchive: false
+            echo "Build finished: ${currentBuild.currentResult}"
+        }
+        success {
+            echo "Artifact ready: ${env.ARTIFACT_DIR}\\${env.ARTIFACT_ZIP}"
+            echo "Open this build → Artifacts. Ansible / a Deploy job uses this zip. This job does not deploy."
+        }
+        failure {
+            echo "Build failed. Check GIT_URL, GIT_CREDENTIAL_ID, MSBuild on the agent, Crystal Reports backup csproj."
+        }
+    }
+}

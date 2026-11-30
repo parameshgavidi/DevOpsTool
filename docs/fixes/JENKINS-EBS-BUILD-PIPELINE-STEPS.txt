@@ -1,0 +1,485 @@
+================================================================================
+EBS JENKINS — CREATE A NEW BUILD PIPELINE (ARTIFACTS ONLY)
+File: docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+
+Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
+You are already in the EBS folder from the screenshot:
+
+  Jenkins / Applications / 1369 - GSS / Build
+  Full folder name:  app/1369/Build
+
+Goal: create a NEW Pipeline job that compiles GSSWeb and saves a zip
+as a Jenkins artifact. Same idea as the jobs already in this folder:
+
+  GSS DatabaseEmailGenerationService Build
+  GSS DataManagementService Build
+  GSS DispatchService Build
+
+New job name (this notepad):
+
+  GSS Web Build
+  Full name:  app/1369/Build/GSS Web Build
+
+This job does NOT deploy. No IIS copy. No Ansible. No msiexec.
+Artifact only. A later Deploy job / Ansible uses the zip.
+
+This is NOT:
+  - the local laptop job GSSWebIIS (that job built AND copied to IIS)
+  - the Ansible Connection Test sample job
+  - the MAUI DevOps tool BUILD tab
+
+Paste file for the Pipeline script:
+
+  jenkins/Jenkinsfile.gss-web-build
+================================================================================
+
+
+WHAT YOUR SCREENSHOT ALREADY TELLS YOU
+--------------------------------------
+You are on the folder page (blue folder icon, title Build).
+Left column already has  New Item. Use that. Stay in this folder
+so the job is created under app/1369/Build.
+
+Do NOT click:
+  Delete Folder
+  Rename
+  New Item on some other folder (Applications, 1369 - GSS, dashboard)
+
+Existing GSS * Build jobs (green check, last success ~9 days) are
+healthy. Do not Configure or Build Now on those. Copy FROM them
+only if you need Git credentials / agent (PART 2).
+
+EBS banners on this page that apply to the new job:
+
+  Use  agent any  in your pipeline for builds
+  (11/02/2026 — gradle9 label removed).
+
+  .NET 8 and 9 reach end of life  Friday, December 4, 2026.
+  GSSWeb is classic ASP.NET Web Forms / .NET Framework.
+  Do not retarget this job to net8 / net9.
+
+  SonarQube 2026.5 is a separate EBS job (JDK 21). Do not add
+  Sonar into this first Build job.
+
+  Jobs should use the  deploy  label, not deployuspscom.
+  That is for Deploy jobs. This notepad is Build only.
+
+
+PLACEHOLDERS — swap before Save
+-------------------------------
+  JENKINS_FOLDER       = Applications / 1369 - GSS / Build
+  FOLDER_FULL_NAME     = app/1369/Build
+  NEW_JOB_NAME         = GSS Web Build
+  GIT_URL              = https://github.com/YourOrg/gss-root.git
+                         (the GSS source repo. NOT DevOpsTool.)
+  GIT_BRANCH           = main
+  GIT_CREDENTIAL_ID    = git-repo
+                         (copy the ID from a sibling GSS * Build job)
+  ARTIFACT_ZIP         = gssweb-iis.zip
+  COMPONENT_REL        = Shared Components\GSSWebComponent\GSSWebComponent.csproj
+  SITE_REL             = WebV3\gssweb\gssweb
+
+If you are creating a different NEW component instead of GSSWeb,
+swap NEW_JOB_NAME, GIT_URL paths, COMPONENT_REL, SITE_REL, and
+ARTIFACT_ZIP. Keep the same folder and the same New Item clicks.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+PART 1  Confirm you are in app/1369/Build
+PART 2  Copy Git credential ID (and agent hint) from a sibling job
+PART 3  New Item → Pipeline → GSS Web Build
+PART 4  Paste jenkins/Jenkinsfile.gss-web-build and swap PLACEHOLDERS
+PART 5  Save → Build Now
+PART 6  Find the zip on the build's Artifacts page
+PART 7  What "green" means (and what it does not)
+PART 8  Optional: Pipeline script from SCM after the first green
+PART 9  Next steps (Sonar / Artifactory / Ansible) — not this job
+PART 12 Troubleshooting
+
+If you only have 15 minutes: PART 1, 2, 3, 4, 5, 6.
+
+
+================================================================================
+PART 1 — CONFIRM YOU ARE IN THE BUILD FOLDER
+================================================================================
+1. Breadcrumb at the top must read:
+
+     Jenkins  /  Applications  /  1369 - GSS  /  Build
+
+2. Title is a folder named  Build
+   Full folder name:  app/1369/Build
+
+3. Left column shows  New Item  (plus icon).
+
+4. The job list under the EBS banner includes the existing
+   GSS * Build jobs. You may need to scroll.
+
+If the breadcrumb is Applications or 1369 - GSS (not Build),
+click  Build  in the breadcrumb or the folder list first.
+A job created in the wrong folder is the wrong job.
+
+
+================================================================================
+PART 2 — COPY SETTINGS FROM A SIBLING BUILD JOB (READ ONLY)
+================================================================================
+You need the Git credential ID the GSS jobs already use.
+Do not guess it.
+
+1. In the same folder, click  GSS DispatchService Build
+   (or GSS DataManagementService Build).
+2. Click  Configure.
+3. Write down, then leave without Save:
+
+     Source Code Management  or  Pipeline → SCM
+       Repository URL   = (your GIT_URL pattern)
+       Credentials      = the ID string  (this is GIT_CREDENTIAL_ID)
+       Branch           = (often */main or a release branch)
+
+     Pipeline / General
+       Restrict where this project can run  /  agent label
+       If it says anything other than (blank), write it down.
+       EBS banner wants  agent any. If the sibling uses a
+       specific label and that job is green, copy THAT label
+       into your script instead of any  — MSBuild must exist
+       on the node.
+
+     Post-build / Artifactory / JFrog  (if present)
+       Server ID, repo key. You will NOT add this on the first
+       run. Jenkins archive is enough for PART 6.
+
+4. Click  Back  or the folder name  Build  in the breadcrumb.
+   Do not Save. Do not Build Now on the sibling.
+
+
+================================================================================
+PART 3 — CREATE THE NEW ITEM
+================================================================================
+You are back on  app/1369/Build.
+
+1. Left column →  New Item.
+2. Enter item name:
+
+     GSS Web Build
+
+   Exact spelling. Same pattern as  GSS DispatchService Build.
+   Do not name it GSSWebIIS. That was the old laptop job.
+   Do not name it deploy-anything. This folder is Build.
+
+3. Select  Pipeline  (Pipeline script).
+   Do not pick Freestyle, Multi-branch, or Folder.
+4. Optional but useful:  Copy from
+     Type:  GSS DispatchService Build
+   That copies folder permissions. You will still replace
+   the whole Pipeline script in PART 4.
+   If Copy from is blank / errors, skip it. Pipeline → OK
+   is enough.
+5. Click  OK.
+
+You should now be on  Configure  for GSS Web Build.
+Breadcrumb:
+
+  Jenkins / Applications / 1369 - GSS / Build / GSS Web Build
+
+
+================================================================================
+PART 4 — PASTE THE PIPELINE AND SWAP PLACEHOLDERS
+================================================================================
+On Configure:
+
+1. Description (optional):
+
+     EBS CI for GSSWeb. Builds GSSWebComponent, zips the
+     website folder to artifacts/gssweb-iis.zip, archives
+     the zip. Does not deploy.
+
+2. Build Triggers: leave off for the first run
+   (no GitHub hook, no poll). You will click Build Now.
+
+3. Pipeline → Definition:  Pipeline script
+   (not Pipeline script from SCM yet — PART 8)
+
+4. Open this repo file on the VDI (GitHub or a local clone):
+
+     jenkins/Jenkinsfile.gss-web-build
+
+   Select all. Copy. Paste into the Script box.
+   Replace the whole box. Do not append.
+
+5. In the pasted script, swap these three lines to match PART 2:
+
+     GIT_URL            = 'https://github.com/YourOrg/gss-root.git'
+     GIT_BRANCH         = 'main'
+     GIT_CREDENTIAL_ID  = 'git-repo'
+
+   GIT_URL must be the GSS source (WebV3\gssweb exists there).
+   If you point it at DevOpsTool, Checkout Git works and
+   Build GSSWebComponent fails (no GSSWebComponent.csproj).
+
+6. Leave:
+
+     agent any
+
+   unless PART 2 showed a sibling label you must copy.
+
+7. Scroll. Confirm there is NO stage named Deploy, IIS,
+   Ansible, or msiexec. This file has:
+
+     Checkout Git
+     Build GSSWebComponent
+     Package artifact
+     post { archiveArtifacts artifacts: 'artifacts/*' }
+
+8. Click  Save  (not Apply only).
+
+
+================================================================================
+PART 5 — BUILD NOW
+================================================================================
+1. You are on the job Status page  GSS Web Build.
+2. Click  Build Now.
+3. A build number appears under Build History (#1).
+4. Click  #1  →  Console Output.
+5. Wait until you see  Finished: SUCCESS  or  FAILURE.
+
+While it runs you should see, in order:
+
+  Cloning ...
+  Using MSBuild: ...
+  Building ... GSSWebComponent.csproj
+  Copied ... GSSWebComponent.dll
+  Artifact: ... gssweb-iis.zip  size=...
+  Archiving artifacts
+  Finished: SUCCESS
+
+Do not click Build Now on DispatchService / DataManagement /
+DatabaseEmailGenerationService.
+
+
+================================================================================
+PART 6 — FIND THE ARTIFACT
+================================================================================
+On build #1 (the build page, not just Console):
+
+1. Left column →  Artifacts  (or the build summary
+   "Build Artifacts" / archived files).
+2. You must see:
+
+     artifacts/gssweb-iis.zip
+     artifacts/build-manifest.json
+
+3. Click the zip. It should download. Size must not be 0.
+4. Optional: open build-manifest.json and confirm gitCommit
+   is a SHA, buildNumber is 1.
+
+If Console is SUCCESS but Artifacts is empty, the zip path
+did not match  artifacts/*.  Re-read Package artifact in
+the log. Do not treat an empty archive as a good build.
+
+
+================================================================================
+PART 7 — WHAT GREEN MEANS
+================================================================================
+Green GSS Web Build means:
+
+  Git cloned
+  GSSWebComponent.dll built
+  artifacts/gssweb-iis.zip is on THAT build
+  Jenkins archived it (downloadable)
+
+It does NOT mean:
+
+  IIS was updated
+  SIT / CAT / PRD got a new site
+  SonarQube passed
+  Artifactory / Release Bundle exists
+  Ansible ran
+
+Those are other EBS jobs. Keep them separate.
+
+On the folder page  app/1369/Build  you should now see
+GSS Web Build in the list with a green ball after #1
+succeeds. Same table as DispatchService Build.
+
+
+================================================================================
+PART 8 — OPTIONAL: PIPELINE SCRIPT FROM SCM
+================================================================================
+Only after #1 is green and the zip downloads.
+
+1. Copy jenkins/Jenkinsfile.gss-web-build into the GSS Git
+   repo (gss-root), same branch as GIT_BRANCH.
+   Do not leave it only in DevOpsTool if SCM will clone
+   gss-root.
+2. Job → Configure → Pipeline → Definition:
+     Pipeline script from SCM
+     SCM: Git
+     Repository URL:  GIT_URL
+     Credentials:     GIT_CREDENTIAL_ID
+     Branch:          */GIT_BRANCH
+     Script Path:     jenkins/Jenkinsfile.gss-web-build
+3. In that Jenkinsfile, remove skipDefaultCheckout() and
+   the Checkout Git stage (Declarative already cloned).
+   Or keep the file as-is for paste-only.
+
+First-run paste (PART 4) is enough. Do not block on SCM.
+
+
+================================================================================
+PART 9 — WHAT TO DO NEXT (NOT THIS JOB)
+================================================================================
+Still in EBS, but other jobs / folders:
+
+  1. Existing SonarQube job for 1369 - GSS
+     (banner: SonarQube 2026.5, JDK 21). Scan the same commit.
+
+  2. Security Gate  (must pass).
+
+  3. Artifactory / JFrog upload + Release Bundle
+     Prefer the EBS plugin step the sibling Build jobs use.
+     Jenkins archive (PART 6) is the backup copy.
+
+  4. Ansible Connection Test
+     docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+     Must be clean before any deploy.
+
+  5. Deploy job (different folder, not app/1369/Build)
+     Ansible / NIT template consumes gssweb-iis.zip.
+     DEV/SIT now. CAT/PRD after a Change Request.
+
+Do not add those stages into GSS Web Build.
+
+
+================================================================================
+PART 10 — CREATE A SECOND NEW COMPONENT (SAME CLICKS)
+================================================================================
+Same folder, same New Item. Example: GSS API Build.
+
+Swap only:
+
+  NEW_JOB_NAME    = GSS API Build
+  COMPONENT_REL   = (that app's csproj)
+  SITE_REL / publish folder
+  ARTIFACT_ZIP    = gssapi.zip
+
+Copy from GSS Web Build after it is green, then change
+those PLACEHOLDERS. Do not point two jobs at the same
+zip name in a way that overwrites Artifactory later.
+
+
+================================================================================
+PART 11 — DAILY USE
+================================================================================
+Change code in GIT_BRANCH → push → in GSS Web Build click
+Build Now  (or add poll SCM later: H/5 * * * *).
+
+Download artifacts/gssweb-iis.zip from the green build.
+That zip is what deploy uses.
+
+To keep a build: on the build page, click Keep this
+forever (lock). EBS may discard old artifacts otherwise.
+
+
+================================================================================
+PART 12 — TROUBLESHOOTING
+================================================================================
+New Item is missing
+  You are not in a folder you can write. Stay in
+  app/1369/Build. If New Item is gone, ask EBS Support
+  (banner on the folder page).
+
+Job landed under 1369 - GSS, not Build
+  You clicked New Item on the parent. Move it (or delete
+  and recreate in Build). Full name must start
+  app/1369/Build/
+
+ERROR: Failed to connect to repository / Authentication failed
+  GIT_CREDENTIAL_ID is wrong. Repeat PART 2. Private repo
+  needs the same credential the sibling jobs use.
+
+ERROR: GSSWebComponent.csproj not found
+  GIT_URL is DevOpsTool or the wrong branch. Point at
+  gss-root. Confirm WebV3\gssweb exists in Console
+  (dir after Checkout Git).
+
+MSBuild not found on this agent
+  agent any landed on a node without Visual Studio.
+  Copy the sibling job's label from PART 2, or ask the
+  Jenkins team which label has MSBuild for 1369 - GSS.
+
+Crystal Reports Backup Files / CS2001
+  The script skips that path. If it still hits it, the
+  recurse found only the backup csproj. Confirm the real
+  file: Shared Components\GSSWebComponent\GSSWebComponent.csproj
+
+MSB4226 SSRSReports.rptproj
+  You msbuild'd gssweb.sln. Do not. This Jenkinsfile
+  builds only GSSWebComponent.csproj.
+
+aspnet_compiler / CS1647
+  Do not add aspnet_compiler. Zip the website folder.
+
+Finished: SUCCESS but no Artifacts
+  archiveArtifacts ran with an empty match, or you looked
+  at the job page instead of build #N. Open the build
+  number. Zip path must be artifacts/gssweb-iis.zip.
+
+Zip size 0 or tiny
+  SITE_REL is wrong. Console must print Copied ... dll
+  before Package artifact.
+
+I deployed to IIS from this job
+  Wrong. Remove any Deploy / Copy-Item to inetpub you added.
+  This notepad's Jenkinsfile has none.
+
+.NET 8 / 9 restore on this job
+  Do not. GSSWeb is .NET Framework Web Forms.
+  Banner EOL is for other jobs on this controller.
+
+Build stuck in queue
+  Left column Build Queue / Build Executor Status
+  (eagnmnuxb27, eagnmnuxb28, ...). If 0/6 idle is 0,
+  wait. If queued forever, agent label matches no node.
+
+
+================================================================================
+CHECKLIST
+================================================================================
+[ ] Breadcrumb is Applications / 1369 - GSS / Build
+[ ] Wrote down GIT_CREDENTIAL_ID from a sibling GSS * Build job
+[ ] New Item → name GSS Web Build → Pipeline → OK
+[ ] Pasted jenkins/Jenkinsfile.gss-web-build
+[ ] GIT_URL is gss-root (not DevOpsTool)
+[ ] agent any  (or the sibling label if MSBuild requires it)
+[ ] No Deploy / IIS / Ansible / msiexec stages
+[ ] Build #1 Finished: SUCCESS
+[ ] artifacts/gssweb-iis.zip downloads from that build
+[ ] artifacts/build-manifest.json has a git commit SHA
+[ ] Did not Configure the existing green GSS * Build jobs
+[ ] Did not retarget to net8/net9
+[ ] Next: Sonar / gate / Artifactory / Ansible are OTHER jobs
+
+
+================================================================================
+RELATED FILES
+================================================================================
+  jenkins/Jenkinsfile.gss-web-build
+      Paste into the new Pipeline job (this notepad)
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+      Credential test before any deploy
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+      PREVIOUS laptop job (build AND copy into localhost IIS)
+
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+      One job vs two, artifact store, Git credentials ID
+
+  Jenkinsfile  (repo root)
+      MSI + Windows service. Different from this zip path.
+
+
+================================================================================
+END
+================================================================================
