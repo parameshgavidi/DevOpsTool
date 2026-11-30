@@ -1,0 +1,514 @@
+================================================================================
+EBS JENKINS — ANSIBLE CONNECTION TEST (DUMMY PLAYBOOK)
+File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+
+Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
+Goal: prove Jenkins can talk to Ansible Tower with a dummy playbook.
+Do NOT deploy GSSWeb, IIS, or any application in this notepad.
+
+This is the sample job you already opened:
+
+  Jenkins / Sample Jobs / Ansible / Ansible Connection Test
+  URL:  https://ebs.usps.gov/job/sample/job/Ansible/job/Ansible%20Connection%20Test/
+  Full project name: sample/Ansible/Ansible Connection Test
+
+What that job is for (FY26 DevSecOps):
+  Verify Ansible connectivity to the non-production tower so NIT
+  has granted the required permissions. A working credential test
+  is a prerequisite. Do not start a real deploy until PART 8 is green.
+
+This is NOT:
+  - the MAUI DevOps tool BUILD / SIT / CAT / PROD flow
+  - the local laptop job GSSWebIIS (Jenkins copied files into IIS)
+  - a production Ansible playbook
+
+After this notepad is green, the next notepad is the real IIS deploy
+(when that PR is on your branch):
+
+  docs/fixes/JENKINS-ANSIBLE-IIS-WINDOWS-STEPS.txt
+================================================================================
+
+
+WHAT YOUR SCREENSHOT ALREADY TELLS YOU
+--------------------------------------
+Build #1 is red. That is expected until the dummy job template exists.
+
+The job has TWO Ansible Tower steps against tower A00M1DNP:
+
+  1. Connection Successful   (valid Jenkins credential)
+     ERROR: Unable to lookup job template
+            Unable to find job template:
+            Unable to get any results when looking up foo
+
+     Meaning: Jenkins DID authenticate to Tower. The plugin then
+     searched for a Job Template named exactly "foo" and Tower
+     returned zero results. This is NOT a password failure.
+
+  2. Invalid Credential      (deliberately bad username/password)
+     ERROR: Unable to lookup job template
+            Unable to find job template:
+            Username/password invalid
+
+     Meaning: this negative test is working. Leave it alone.
+
+Fix only step 1: make a Job Template named foo (or point the job at
+an existing template). Then re-run. Read the two boxes separately.
+The overall red X can stay red because step 2 is supposed to fail
+the Jenkins build. Judge step 1, not the job ball color.
+
+
+PLACEHOLDERS — swap these to match your EIR / tower
+---------------------------------------------------
+  JENKINS_URL          = https://ebs.usps.gov
+  JOB_PATH             = Sample Jobs → Ansible → Ansible Connection Test
+  TOWER_NAME_IN_JENKINS= A00M1DNP
+                         (the Ansible Tower server name on this sample job)
+  JOB_TEMPLATE_NAME    = foo
+                         (exact name the sample job looks up. Case-sensitive.)
+  EIR                  = 9999
+                         (your EIR number)
+  ANSIBLE_ACCOUNT      = ucd_9999_ebs
+                         (Windows Domain Service Account — USA.
+                          Naming: ucd_{EIR}_ebs)
+  TOWER_URL            = (non-production Ansible Tower / AAP URL from NIT.
+                          Not the Jenkins URL.)
+  DUMMY_PLAYBOOK       = ansible/dummy-playbook.yml
+                         (this repo. Harmless localhost debug only.)
+
+Do not put Tower passwords, tokens, or ucd_{EIR}_ebs secrets in Git.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+PART 1  Open the sample job and confirm you are on the right page
+PART 2  Read the two boxes (do not re-run yet)
+PART 3  Confirm Jenkins Ansible Tower plugin + tower A00M1DNP
+PART 4  Confirm the valid credential in Jenkins
+PART 5  Create Job Template foo on Tower  (or reuse Demo Job Template)
+PART 6  Point the Jenkins step at that template
+PART 7  Build Now
+PART 8  Decide pass / fail from the two boxes
+PART 9  Optional lab ping after the Tower lookup is green
+PART 10 What to do next (do not skip to a real IIS deploy)
+
+If you only have 15 minutes: do PART 1, 2, 5 option A, 7, 8.
+
+
+================================================================================
+PART 1 — OPEN THE SAMPLE JOB
+================================================================================
+1. On the VDI, open a browser.
+2. Go to:  https://ebs.usps.gov
+3. Sign in the same way you do for other EBS jobs (SSO / PIV).
+4. In the breadcrumb at the top, click:
+     Sample Jobs  →  Ansible  →  Ansible Connection Test
+5. Confirm the page title is:
+
+     Ansible Connection Test
+     Full project name: sample/Ansible/Ansible Connection Test
+
+6. Left column should show Status, Changes, View Configuration,
+   Full Stage View, Stages, Pipeline Syntax.
+7. Left Builds list should show #1 (red) from the first run.
+
+If you cannot see Sample Jobs, you do not have permission on the
+sample folder. Ask the Jenkins team (same owner as
+docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt question 3).
+Do not create a second copy of this job.
+
+
+================================================================================
+PART 2 — READ THE TWO BOXES (DO NOT CLICK BUILD YET)
+================================================================================
+The green panel is the job description:
+
+  Ansible Connection Test to Verify Credential with Dummy Playbook
+
+Under that are two headings. Map each heading to one Ansible Tower
+build step.
+
+Box 1 — heading "Connection Successful"
+  Beginning Ansible Tower Run on Tower A00M1DNP
+  Then either a lookup error, or a job launch.
+
+Box 2 — heading "Invalid Credential"
+  Same tower. Deliberately wrong username/password.
+
+How to score what you already ran:
+
+  Box 1  "Username/password invalid"
+         Valid credential in Jenkins is wrong. Go to PART 4.
+
+  Box 1  "Unable to get any results when looking up foo"
+         Valid credential worked. Template foo is missing.
+         This is your screenshot. Go to PART 5.
+
+  Box 1  "The item foo is not unique"
+         Two templates named foo. Rename one, or use the numeric ID.
+
+  Box 1  Tower job starts / "Job ID" / playbook output
+         Lookup worked. That is the pass for this sample.
+
+  Box 2  "Username/password invalid"
+         Correct for the negative test. Do not "fix" this password.
+
+  Box 2  anything else (timeout, 403, empty)
+         Invalid-credential test is not hitting Tower auth. Ask NIT.
+
+Do not treat a red job ball as "Ansible is broken" while Box 2 still
+says Username/password invalid. That step always fails the build.
+
+
+================================================================================
+PART 3 — CONFIRM JENKINS KNOWS TOWER A00M1DNP
+================================================================================
+The sample job does not type a URL. It uses a named Tower from
+Jenkins global config (plugin: Ansible Tower).
+
+1. Jenkins dashboard (or Manage Jenkins if you have it).
+2. Open  Manage Jenkins  →  System  (older: Configure System).
+3. Scroll to section  Ansible Tower.
+4. Find the row whose Name is  A00M1DNP
+5. Confirm:
+     Name         = A00M1DNP
+     URL          = the non-production Tower / AAP base URL
+     Credentials  = a Username with password  OR  Secret text OAuth token
+     Force Trust Cert  = only if NIT said the cert is untrusted
+6. Click  Test Connection  on that row.
+     Pass: Jenkins can reach Tower with those credentials.
+     Fail: stop. Fix URL / cert / credential before PART 5.
+
+If you cannot open Manage Jenkins, you are not a Jenkins admin.
+That is OK. The sample job already printed "Beginning Ansible Tower
+Run on Tower A00M1DNP", so the named server exists. Skip to PART 4.
+
+Do not add a second Tower named A00M1DNP.
+
+
+================================================================================
+PART 4 — CONFIRM THE VALID CREDENTIAL
+================================================================================
+The "Connection Successful" step uses the Tower credentials from
+PART 3, unless that build step has  Tower Credentials Override.
+
+1. On the sample job page click  Configure  (or View Configuration).
+2. Find the first  Ansible Tower  build step
+   (the one under the "Connection Successful" heading).
+3. Write down:
+     Tower Server              = A00M1DNP   (must match PART 3)
+     Template Type             = Job Template  (not Workflow)
+     Template ID               = foo
+     Tower Credentials Override= (blank = use global; or a credential ID)
+4. If Override is set, open  Manage Jenkins  →  Credentials
+   and confirm that ID is a real Tower user / token, not the
+   invalid-credential ID used by box 2.
+
+If Box 1 already said "looking up foo" (not Username/password
+invalid), this valid credential is good enough to search templates.
+Skip password resets. Go to PART 5.
+
+
+================================================================================
+PART 5 — MAKE JOB TEMPLATE foo EXIST ON TOWER
+================================================================================
+Jenkins looks up GET /api/v2/job_templates/?name=foo
+The name must match exactly. "Foo", "FOO", or "foo.yml" will not do.
+
+Pick ONE option. Option A is fastest if NIT left a demo template.
+
+
+OPTION A — Point Jenkins at a template that already exists
+----------------------------------------------------------
+1. Open TOWER_URL (Ansible Tower / Ansible Automation Platform).
+2. Sign in with the same account Jenkins uses, or an account that
+   can see the same organization.
+3. Click  Templates.
+4. Find a harmless Job Template (often "Demo Job Template").
+   It must be a Job Template, not a Workflow Template.
+5. Copy the exact Name  OR  the numeric ID.
+6. Go to PART 6 and paste that Name/ID over "foo".
+7. Do not pick a production IIS / database / CAT / PRD template.
+
+
+OPTION B — Create a new Job Template named foo
+----------------------------------------------
+Use this when you are allowed to create templates, or NIT creates
+it for you. The playbook in this repo is a no-op:
+
+  ansible/dummy-playbook.yml
+
+It only runs  debug:  on localhost. It does not touch IIS, files,
+or Windows hosts.
+
+On Tower / AAP:
+
+1. Projects
+   Create a Project that can see ansible/dummy-playbook.yml
+   (SCM = Git on this repo, or Manual if NIT stages files).
+   Sync the project. Wait until it is successful.
+
+2. Inventories
+   Use the Demo Inventory, or a localhost inventory.
+   Do NOT attach DEV / SIT / CAT / PRD IIS hosts to this test.
+
+3. Templates  →  Add  →  Job Template
+     Name:         foo
+                   (must be exactly foo if you leave Jenkins unchanged)
+     Job Type:     Run
+     Inventory:    Demo Inventory  (or localhost)
+     Project:      the project from step 1
+     Playbook:     ansible/dummy-playbook.yml
+     Credentials:  none required for localhost debug
+     Limit:        leave blank, or localhost
+   Save.
+
+4. On the template page click the rocket (Launch) once by hand.
+   You want a successful job in Tower before Jenkins launches it.
+   If Launch fails, fix the project/playbook first. Jenkins will
+   only repeat the same failure.
+
+If you cannot create templates:
+  Email NIT (FY26: NITInfrastructureDesign@usgs.gov) and ask:
+
+    Please create a non-production Job Template named foo
+    (or tell us the exact existing demo template name)
+    on tower A00M1DNP for the EBS sample job
+    sample/Ansible/Ansible Connection Test.
+    Playbook should be a no-op (localhost debug).
+    Do not attach IIS or production inventories.
+
+
+OPTION C — You do not have Tower UI access
+------------------------------------------
+You cannot finish this test yourself. Send NIT / Jenkins:
+
+  Job:     sample/Ansible/Ansible Connection Test
+  Tower:   A00M1DNP
+  Error:   Unable to get any results when looking up foo
+  Ask:     create Job Template foo, or tell us the demo template name
+
+Stop here until they reply. Do not guess a production template name.
+
+
+================================================================================
+PART 6 — POINT THE JENKINS STEP AT THAT TEMPLATE
+================================================================================
+Only if you used OPTION A (different name) or you created foo
+under a slightly different name.
+
+1. Job page → Configure.
+2. First Ansible Tower build step (Connection Successful):
+     Template Type = Job Template
+     Template ID   = foo
+                     OR the exact Demo Job Template name
+                     OR the numeric ID from Tower (digits only)
+3. Leave the second (Invalid Credential) step as it is.
+4. Save.
+
+Do not change extra vars, limit, or inventory on this sample unless
+NIT told you to. The dummy playbook needs none of those.
+
+Do not delete the Invalid Credential step. It is the negative test.
+
+
+================================================================================
+PART 7 — BUILD NOW
+================================================================================
+1. Back on the job Status page.
+2. Click  Build Now  (play button / left column).
+3. A new build number appears under Builds (#2, #3, …).
+4. Click that number.
+5. Wait until it is no longer a blinking ball.
+6. Stay on Status (the same green description panel) or open
+   Console Output if you want the raw log.
+
+Do not click Build Now on a production deploy job.
+Do not parameterize ENVIRONMENT=PRD here. This sample has no deploy.
+
+
+================================================================================
+PART 8 — DECIDE PASS / FAIL
+================================================================================
+Open the new build. Read the two boxes again.
+
+PASS for this notepad (credential test is good enough to continue):
+
+  Box 1  no ERROR about lookup / foo / username
+         You should see a Tower job start, a job ID, and dummy
+         playbook output such as:
+
+           Dummy playbook: Ansible connection test OK
+
+  Box 2  still  Username/password invalid
+         That is a pass for the negative test.
+
+  Job ball may still be red because Box 2 fails the build.
+  That is OK. Write down: "Connection Successful box is green."
+
+FAIL — stop and use PART 12:
+
+  Box 1  still looking up foo with zero results
+         Template name does not match, wrong organization, or the
+         Jenkins Tower user cannot see that template. Grant Access
+         on the template to the Jenkins account.
+
+  Box 1  Username/password invalid
+         Valid credential expired or Override points at the bad ID.
+
+  Box 1  Connection reset / 503 / Failed to get job status
+         Network from Jenkins to Tower. Ask Jenkins + NIT.
+         Do not keep clicking Build Now.
+
+  Box 1  lookup works, then playbook fails on Windows / IIS
+         You pointed Template ID at a real deploy template.
+         Switch back to dummy-playbook.yml / Demo Job Template.
+
+
+================================================================================
+PART 9 — OPTIONAL LAB PING (AFTER BOX 1 IS CLEAN)
+================================================================================
+Only if you have an Ansible control node and WinRM to a DEV host.
+This is NOT the EBS sample job. Skip if NIT has not granted
+ucd_{EIR}_ebs on any Windows server yet.
+
+On the control node (not the VDI Jenkins laptop):
+
+  ansible-galaxy collection install ansible.windows community.windows
+
+  ansible iis_servers -i ansible/inventories/dev.ini -m win_ping
+
+Swap the hostname in ansible/inventories/dev.ini first.
+ansible_user = ucd_{EIR}_ebs
+Do not put the password in Git. Use Vault or Jenkins credentials.
+
+Green win_ping = WinRM + account can reach that Windows host.
+Red ping = fix WinRM / account / firewall. Do not run deploy-iis.yml.
+
+
+================================================================================
+PART 10 — WHAT TO DO NEXT
+================================================================================
+This notepad only proves: Jenkins → Tower credential + dummy template.
+
+Still required before a real GSSWeb IIS deploy
+(FY26 Prerequisites / Configure Ansible for Automated Deployments):
+
+  [ ] BPL/BSA requested Windows Domain Service Account ucd_{EIR}_ebs
+  [ ] Ansible Connection Test Box 1 is clean (this notepad)
+  [ ] Email NIT for IIS / Windows templates for DEV, SIT, CAT, PRD
+      Application: GSSWeb (classic ASP.NET Web Forms / IIS)
+      Deploy type: Copy Files into IIS (not MSI, not Tomcat)
+  [ ] Attend DevSecOps Daily Working Session (10:30 EST) if needed
+  [ ] Then follow the IIS deploy notepad (Jenkins CI zip + Ansible)
+
+Do not run ansible/deploy-iis.yml against CAT/PRD.
+Do not use the old GSSWebIIS localhost job as the enterprise deploy.
+
+
+================================================================================
+PART 11 — CREATE YOUR OWN COPY (ONLY IF THE SAMPLE IS READ-ONLY)
+================================================================================
+If Configure is disabled on the sample job, copy it into your folder.
+
+1. Dashboard → New Item
+2. Name:  Ansible Connection Test
+3. Copy from:  sample/Ansible/Ansible Connection Test
+4. OK. Do not add extra build steps.
+5. Repeat PART 6–8 on YOUR copy.
+6. Keep two Ansible Tower steps:
+     first  = valid credential + dummy template
+     second = invalid credential (negative test)
+
+Optional Pipeline form (same two checks, Box 2 does not fail
+the whole job). Paste jenkins/Jenkinsfile.ansible-connection-test
+into a Pipeline job. Swap TOWER_NAME and JOB_TEMPLATE.
+
+  towerServer:  A00M1DNP
+  jobTemplate:  foo     (or the demo name from PART 5)
+
+
+================================================================================
+PART 12 — TROUBLESHOOTING
+================================================================================
+Unable to get any results when looking up foo
+  Template name mismatch (case, extra space).
+  Template is a Workflow — set Template Type to Workflow, or
+  create a Job Template instead.
+  Jenkins Tower user cannot see the organization.
+  Fix: Templates → foo → Access → grant the Jenkins account.
+
+Username/password invalid  on Box 1
+  Global Ansible Tower credential is wrong, expired, or is the
+  invalid-credential ID. Rotate it in Jenkins Credentials.
+  Tower 3.4+ may require OAuth Secret Text, not basic auth.
+
+Username/password invalid  on Box 2
+  Success for the negative test. Ignore.
+
+The item foo is not unique
+  Two templates named foo. Rename one, or put the numeric ID
+  in Template ID.
+
+Job launches then sits forever
+  Tower job is pending on an instance / inventory that is down.
+  Open the job in the Tower UI. Do not keep starting Jenkins builds.
+
+Connection reset / 503
+  Jenkins → Tower network. Intermittent. Retry once. If it repeats,
+  Jenkins team + NIT.
+
+Force Trust Cert
+  Lab only. Do not turn this on in production because of a
+  lookup-foo error. Lookup-foo is not a cert problem.
+
+I changed foo and Box 1 still fails
+  Wrong Tower (A00M1DNP vs another named server).
+  You edited Box 2 by mistake.
+  Jenkins is using a Template ID override you did not notice.
+  Click Configure and read the first step again.
+
+I do not have Tower or Jenkins Configure
+  You can still do PART 1, 2, 7 (Build Now if allowed) and send
+  the Box 1 error to NIT. You cannot finish OPTION B yourself.
+
+
+================================================================================
+CHECKLIST
+================================================================================
+[ ] Opened sample/Ansible/Ansible Connection Test on ebs.usps.gov
+[ ] Box 2 still says Username/password invalid  (negative test OK)
+[ ] Box 1 was "looking up foo" — credential itself is fine
+[ ] Job Template foo exists on tower A00M1DNP
+    OR Jenkins Template ID points at Demo Job Template
+[ ] Dummy playbook is localhost debug, not an IIS deploy
+[ ] New build: Box 1 has no lookup error (dummy playbook ran)
+[ ] Did NOT treat a red job ball as failure while Box 2 is the
+    invalid-credential step
+[ ] Did NOT deploy to SIT / CAT / PRD from this sample job
+[ ] Next: request IIS / Windows Ansible templates from NIT
+
+
+================================================================================
+RELATED FILES
+================================================================================
+  ansible/dummy-playbook.yml
+      No-op playbook for Job Template foo (localhost debug)
+
+  jenkins/Jenkinsfile.ansible-connection-test
+      Optional Pipeline copy of the two credential checks
+
+  docs/fixes/JENKINS-ANSIBLE-IIS-WINDOWS-STEPS.txt
+      NEXT notepad: Jenkins CI zip + Ansible IIS deploy
+      (on the jenkins-ansible-iis branch until it is merged)
+
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+      Jenkins URL, owner, credentials ID
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+      PREVIOUS process (Jenkins built AND copied into localhost IIS)
+
+
+================================================================================
+END
+================================================================================

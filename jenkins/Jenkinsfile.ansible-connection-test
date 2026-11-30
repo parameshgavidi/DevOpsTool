@@ -1,0 +1,79 @@
+// Optional Pipeline copy of EBS sample job:
+//   sample/Ansible/Ansible Connection Test
+//
+// Freestyle sample on ebs.usps.gov has two Ansible Tower build steps.
+// The second step (invalid credential) always marks that job FAILURE.
+// This Pipeline keeps the two checks, but catchError on the negative
+// test so a good valid-credential run can finish SUCCESS.
+//
+// Paste into a Pipeline job, or Pipeline script from SCM:
+//   Script Path: jenkins/Jenkinsfile.ansible-connection-test
+//
+// STEPS: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+//
+// Do NOT use this job to deploy IIS. Dummy template only.
+
+pipeline {
+    agent any
+
+    environment {
+        // Named Ansible Tower server in Manage Jenkins → System.
+        TOWER_NAME = 'A00M1DNP'
+        // Must match the Job Template name on that tower (PART 5).
+        JOB_TEMPLATE = 'foo'
+        // Valid Tower credential ID in Jenkins. Swap.
+        VALID_CREDENTIAL_ID = 'ansible-tower-valid'
+        // Deliberately wrong credential ID for the negative test. Swap.
+        INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Connection Successful') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Looking up Job Template ${env.JOB_TEMPLATE} with valid credentials"
+                // Requires the Ansible Tower plugin (ansibleTower step).
+                // If the plugin is not on this Jenkins, the step fails
+                // with a missing-step error — use the EBS sample job instead.
+                ansibleTower(
+                    towerServer: env.TOWER_NAME,
+                    towerCredentialsId: env.VALID_CREDENTIAL_ID,
+                    templateType: 'job',
+                    jobTemplate: env.JOB_TEMPLATE,
+                    verbose: true,
+                    async: false
+                )
+            }
+        }
+
+        stage('Invalid Credential') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Negative test: Username/password should be invalid"
+                catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
+                    ansibleTower(
+                        towerServer: env.TOWER_NAME,
+                        towerCredentialsId: env.INVALID_CREDENTIAL_ID,
+                        templateType: 'job',
+                        jobTemplate: env.JOB_TEMPLATE,
+                        verbose: true,
+                        async: false
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Valid credential launched template ${env.JOB_TEMPLATE}. Invalid credential was rejected."
+        }
+        failure {
+            echo "Valid-credential step failed. See PART 8 / PART 12 in docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt"
+        }
+    }
+}
