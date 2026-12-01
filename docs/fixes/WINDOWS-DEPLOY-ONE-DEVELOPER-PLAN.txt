@@ -1,0 +1,502 @@
+================================================================================
+WINDOWS DEPLOY — ONE DEVELOPER IMPLEMENTATION PLAN
+File: docs/fixes/WINDOWS-DEPLOY-ONE-DEVELOPER-PLAN.txt
+
+Follow-along notepad for ONE developer.
+Goal: implement and validate the Jenkins Windows deploy
+path for the IIS application and the MSI installer in DEV.
+
+Tick the task tracker in parallel:
+
+  docs/fixes/WINDOWS-DEPLOY-IIS-MSI-DEV-TASKS.txt
+
+Four GSS application patterns (Web file-copy, Web MSI,
+API, File Loader) are a separate notepad:
+
+  docs/fixes/POC-JENKINS-ANSIBLE-AWS-GSS.txt
+
+Resource: one developer.
+Target: verified DEV deploy for both components, with
+steps, logs, validation evidence, and recovery notes.
+Planning estimate: 28–45 developer hours.
+Calendar target: three weeks, subject to infrastructure
+and external-team delays.
+
+This notepad is the how-to. The task tracker is the
+scoreboard. Keep both in the same folder as you work.
+================================================================================
+
+
+PLACEHOLDERS — same names as the task tracker
+---------------------------------------------
+  JENKINS_URL          = https://ebs.usps.gov
+  DEPLOY_JOB           = Deploy Only — DEV or SIT
+                         (or the dedicated job DevSecOps names)
+  TEST_REPO            = (approved test repo — never production)
+  RELEASE_BRANCH       =
+  ARTIFACT_PATH_IIS    =
+  ARTIFACT_PATH_MSI    =
+  MANIFEST_NAME        = (blank unless custom)
+  DEPLOY_ENV           = (must match the payload manifest key)
+  HOST_LIST            =
+  TO_ADDR              =
+  IIS_SITE_NAME        =
+  IIS_APP_POOL         =
+  IIS_URL              =
+  MSI_ENTRY            = .msi  or  Setup.exe
+  MSI_HOST             =
+  SERVICE_NAME         =
+  RUN_ID               =
+
+Do not commit secrets.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+PRINCIPLES   What you must not break
+STEP 1       Understand the existing workflow          Days 1–2
+STEP 2       Confirm DEV environment and access        Days 1–2
+STEP 3       Configure the Jenkins path                Days 3–6
+STEP 4       Prepare and publish artifacts             Days 3–6
+STEP 5       Prepare and execute the DEV request       Days 7–8
+STEP 6       Validate IIS and MSI                      Days 9–11
+STEP 7       Test partial-deployment recovery          Days 9–11
+STEP 8       Handoff packet                            Days 12–13
+TIMELINE     Three-week calendar
+DEPENDENCIES Who owes you what
+RISKS        What usually goes wrong
+ESTIMATE     What to tell management
+
+If you only have 15 minutes: read PRINCIPLES, fill
+PLACEHOLDERS from DevSecOps, start STEP 1.
+
+
+================================================================================
+PRINCIPLES (do not skip)
+================================================================================
+1. Dedicated TEST repository and approved TEST pipeline
+   for all prototyping.
+2. Do not modify production repositories. Do not interfere
+   with SonarQube, Xray, or SDF Bronze jobs.
+3. Reuse approved Jenkins and Ansible templates.
+4. Confirm whether shared Deploy Only — DEV or SIT can
+   deploy both components before you create a job.
+5. Validate IIS and MSI independently. Combined green is
+   both greens, not "the Jenkins ball is blue".
+6. Write assumptions, open questions, external waits, and
+   config issues in the LOG of the task tracker.
+7. Integrate into real workflows only after DEV is green
+   and the required approvals exist.
+
+
+================================================================================
+STEP 1 — UNDERSTAND THE EXISTING DEPLOYMENT WORKFLOW
+================================================================================
+Indicative: Days 1–2. Tracker Task 1 (2–3 hours).
+
+- Review the deployment user guide and working examples.
+- Identify the Jenkins job that initiates deploy.
+- Trace one successful run:
+    request → Artifactory manifest → payload ZIP →
+    downstream Ansible / UCD logs.
+- Write which actions Jenkins runs, which Ansible runs,
+  which UCD still runs (if any).
+- Write the team that owns each stage.
+- Do not change anything yet.
+
+Deliverable: workflow and ownership notes (use Task 1
+fields in the tracker).
+
+Working references already in this repo:
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+
+If the Ansible connection test is still red on Box 1
+(template "foo" missing), finish that notepad before
+you treat Ansible as "available".
+
+
+================================================================================
+STEP 2 — CONFIRM THE DEV ENVIRONMENT AND ACCESS
+================================================================================
+Indicative: Days 1–2. Tracker Task 2 (2–3 hours).
+
+- Target Windows server and IIS site / app pool.
+- Required application services and runtimes.
+- MSI install target and runtime dependencies.
+- Deployment account, Jenkins credential ID, server ACLs.
+- Agent-to-target connectivity.
+- Artifactory reachability from the agent AND from the
+  target (some templates pull from the target).
+- Open Windows Operations / DevSecOps tickets for anything
+  you cannot confirm today.
+
+Deliverable: DEV prerequisite checklist with confirmed
+access and named outstanding dependencies.
+
+Do not start STEP 5 while identity, agent, or Artifactory
+is still "we think it works".
+
+
+================================================================================
+STEP 3 — CONFIGURE THE JENKINS DEPLOYMENT PATH
+================================================================================
+Indicative: Days 3–6. Tracker Task 3 (4–8 hours).
+
+- Can shared Deploy Only — DEV or SIT be reused?
+  Ask DevSecOps. Write the answer in the tracker.
+- If dedicated jobs are required: use the approved
+  template only. Set repository, release branch, agent,
+  credentials.
+- Confirm release resolution for IIS AND MSI.
+- Stay off production folders (example of a BUILD folder
+  you must not convert into a deploy job:
+  Jenkins / Applications / 1369 - GSS / Build).
+
+Deliverable: approved Jenkins path ready for DEV execution.
+
+Build-only jobs stay build-only. If you still need a
+GSS Web zip and none exists, use:
+
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+
+then come back here. That notepad does not deploy.
+
+
+================================================================================
+STEP 4 — PREPARE AND PUBLISH DEPLOYMENT ARTIFACTS
+================================================================================
+Indicative: Days 3–6. Tracker Tasks 4–6 (6–10 hours combined).
+
+IIS application
+  - Confirm Web Deploy package vs published files.
+  - Manifest at the root of the payload ZIP.
+  - Environment-specific config for DEV.
+
+MSI installer
+  - Confirm .msi vs Setup.exe entry point.
+  - Include required installer files.
+  - Silent arguments and logging agreed with
+    Windows Operations.
+
+Artifact publication
+  - Versioned ZIPs in Artifactory (no overwrite).
+  - artifact_path per payload.
+  - manifest_name only when the filename is custom.
+  - GET the resolved URL. Confirm the version.
+
+Deliverable: versioned IIS and MSI artifacts the deploy
+job can retrieve.
+
+Local laptop Copy Files is not a substitute for the
+Artifactory payload the EBS template expects:
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt   (local only)
+  docs/fixes/MSI-Install-Deploy-Steps.txt      (msiexec details)
+
+
+================================================================================
+STEP 5 — PREPARE AND EXECUTE THE DEV DEPLOYMENT REQUEST
+================================================================================
+Indicative: Days 7–8. Tracker Tasks 7–8 (4–7 hours).
+
+Before submit
+  - host_list = approved DEV hosts only
+  - deploy_env = exact manifest key (case-sensitive)
+  - to_addr filled
+  - artifact versions reviewed
+  - second-person review if available
+
+Submit
+  - Capture RUN_ID immediately
+  - Inspect downstream logs for BOTH actions
+  - Fix routine config (host, env key, credential)
+  - Re-submit only the corrected request
+
+Deliverable: first DEV execution with traceable artifacts
+and logs. Fill Task 8 fields in the tracker before you
+open a browser for validation.
+
+
+================================================================================
+STEP 6 — VALIDATE DEPLOYMENT RESULTS
+================================================================================
+Indicative: Days 9–11. Tracker Task 9 (2–3 hours).
+
+IIS
+  [ ] DEV URL accessible
+  [ ] Deployed version matches the published ZIP
+  [ ] One representative application function
+  [ ] App pool healthy
+
+MSI
+  [ ] Installer completed successfully
+  [ ] Installed product version matches the published ZIP
+  [ ] Required Windows service running (if any)
+  [ ] Installer log has no blocking error
+
+Deliverable: validation evidence for both components
+(URL screenshot or response, version strings, service
+state, log paths). Store paths / RUN_ID in STEP 8.
+
+
+================================================================================
+STEP 7 — TEST PARTIAL-DEPLOYMENT RECOVERY
+================================================================================
+Indicative: Days 9–11. Tracker Task 10 (3–4 hours).
+
+Agree the procedure with DevSecOps and Operations first.
+
+In DEV, exercise: IIS succeeded, MSI failed.
+
+Decide, then test, one of:
+  - retry MSI only (IIS left on the new version)
+  - restore IIS to the previous version as well
+  - other procedure Operations names
+
+Then:
+  - verify final versions of BOTH components
+  - name the decision owner
+  - write the operational actions
+
+Do not assume automatic dual rollback.
+
+Deliverable: documented, tested recovery procedure.
+
+
+================================================================================
+STEP 8 — HANDOFF PACKET
+================================================================================
+Indicative: Days 12–13. Tracker Task 11 (1–2 hours).
+
+Fill every line. Another person should be able to repeat
+the deploy from this packet alone.
+
+
+HANDOFF — JOB AND REQUEST
+-------------------------
+Jenkins URL:             ________________________________
+Job name / path:         ________________________________
+Shared or dedicated:     ________________________________
+Test repository:         ________________________________
+Release branch:          ________________________________
+Agent / label:           ________________________________
+Credential IDs used:     ________________________________
+host_list:               ________________________________
+deploy_env:              ________________________________
+to_addr:                 ________________________________
+
+
+HANDOFF — ARTIFACTS
+-------------------
+IIS artifact_path:       ________________________________
+IIS version:             ________________________________
+IIS resolved URL:        ________________________________
+MSI artifact_path:       ________________________________
+MSI version:             ________________________________
+MSI resolved URL:        ________________________________
+manifest_name:           ________________________________
+Manifest env keys:       ________________________________
+
+
+HANDOFF — RUN
+-------------
+RUN_ID:                  ________________________________
+Job URL for that run:    ________________________________
+IIS downstream log:      ________________________________
+MSI downstream log:      ________________________________
+IIS target host(s):      ________________________________
+MSI target host(s):      ________________________________
+
+
+HANDOFF — VALIDATION
+--------------------
+IIS URL:                 ________________________________
+IIS version observed:    ________________________________
+Function tested:         ________________________________
+App pool state:          ________________________________
+MSI product version:     ________________________________
+Service name / state:    ________________________________
+Installer log path:      ________________________________
+
+
+HANDOFF — RECOVERY
+------------------
+Agreed scenario:         IIS green / MSI fail
+Agreed response:         retry MSI / restore IIS / other
+Decision owner:          ________________________________
+Steps (short):
+  1. ________________________________________________
+  2. ________________________________________________
+  3. ________________________________________________
+Final IIS version:       ________________________________
+Final MSI version:       ________________________________
+Auto-rollback exists:    YES / NO
+
+
+HANDOFF — LIMITATIONS
+---------------------
+Known gaps:              ________________________________
+Unresolved tickets:      ________________________________
+What the next person
+must NOT do:             ________________________________
+
+
+[ ] Packet filled
+[ ] Tracker Task 11 ticked
+[ ] Status, remaining dependencies, and any revised
+    timeline sent to management
+
+
+================================================================================
+PROPOSED TIMELINE — ONE DEVELOPER
+================================================================================
+Phase                 Activities                         Days
+--------------------  ---------------------------------  --------
+1 Discovery           Guide, working run, prerequisites  1–2
+2 Setup               Access, templates, Jenkins path,
+                      payloads                           3–6
+3 Deployment          Publish, request, first DEV run    7–8
+4 Validation          IIS, MSI, recovery, routine fixes  9–11
+5 Handoff             Packet, evidence, repeatability    12–13
+
+Planning target: about three calendar weeks.
+
+This is indicative. Phases may overlap. Actual dates
+move with template availability, access tickets,
+infrastructure, and how long config issues take.
+
+Hands-on effort inside that calendar: 28–45 hours
+(~6 developer days). Waiting on other teams is extra
+calendar, not extra hours on this notepad.
+
+
+================================================================================
+DEPENDENCIES AND RESPONSIBILITIES
+================================================================================
+Dependency                         Team                 Required outcome
+---------------------------------  -------------------  -------------------------
+Working example + templates        DevSecOps            Confirmed path
+Jenkins job + agent + credentials  DevSecOps            Working DEV/SIT job
+Windows deploy account + ACLs      Windows Operations   Access to hosts / folders
+Ansible connectivity               DevSecOps / Ansible  Execution on DEV targets
+Artifactory publish + retrieve     Build Owner /
+                                   DevSecOps            Versioned artifacts
+IIS + MSI install behavior         Developer +
+                                   Windows Operations   Confirmed requirements
+Application validation             Tester / Developer   Evidence both work
+Recovery process                   DevSecOps +
+                                   Operations           Agreed partial-fail response
+
+If a dependency is unavailable, write it in the tracker
+LOG with the date you asked and the date you need it.
+Do not silently pad the hour estimate.
+
+
+================================================================================
+SCOPE CHANGES
+================================================================================
+No working Jenkins/EBS reference job
+  → 5–8 developer days preliminary, then reassess.
+
+SQL rollup in the first release
+  → add 4–8 hours if the runner and DB access exist.
+    Confirm execution order, stop-on-failure, and
+    recovery if SQL succeeds before an app step fails.
+
+New build job or deploy action
+  → estimate separately after the template gap is written.
+
+IIS or MSI needs custom scripting
+  → assess scripts, failure handling, and testing first.
+
+SIT / CAT / production included
+  → estimate each promotion (mappings, bundles, change
+    approvals, validation ownership).
+
+Access, templates, or environments delayed
+  → move the calendar target. Keep hours vs wait separate.
+
+
+================================================================================
+RISKS AND MITIGATION
+================================================================================
+Risk                                  Mitigation
+------------------------------------  -----------------------------------
+Production workflow disrupted         Test repo + test pipeline only
+Template behavior unclear             Walk a working example with the
+                                      owner before you configure
+Credentials lack permissions          Validate access in STEP 2
+Wrong artifact or environment         Check versions, host_list,
+                                      deploy_env, manifest before submit
+IIS green / MSI red                   STEP 7 in DEV; record versions
+Estimate grows (custom development)   Write the gap; get agreement
+                                      before you continue
+
+
+================================================================================
+ESTIMATE SUMMARY FOR MANAGEMENT
+================================================================================
+  Resource:                  1 developer
+  Base implementation:       28–45 developer hours
+  Planning baseline:         ~6 developer days
+  Calendar target:           3 weeks (dependencies permitting)
+  Optional SQL rollup:       +4–8 hours
+  Primary deliverable:       one verified DEV deploy covering
+                             IIS and MSI, with validation,
+                             logs, recovery, and this packet
+  Out of scope:              new deploy-action development,
+                             extra environment promotions,
+                             production rollout
+
+The six-day baseline sits inside the hour range. It is
+not a guarantee. If the reference job is missing or
+templates need new development, reassess after STEP 1.
+
+
+================================================================================
+IMMEDIATE NEXT ACTIONS
+================================================================================
+[ ] 1. Review the deployment guide and working examples
+[ ] 2. Confirm shared Jenkins job + Ansible templates
+       with DevSecOps
+[ ] 3. Verify DEV targets, identity, permissions,
+       Artifactory
+[ ] 4. Finalize the hour estimate after template gaps
+[ ] 5. Execute IIS + MSI in DEV
+[ ] 6. Validate both; test partial recovery
+[ ] 7. Complete this handoff packet and send status,
+       remaining dependencies, and any revised timeline
+
+
+================================================================================
+RELATED FILES
+================================================================================
+  docs/fixes/WINDOWS-DEPLOY-IIS-MSI-DEV-TASKS.txt
+      Task tracker (hours, owners, tick boxes)
+
+  docs/fixes/POC-JENKINS-ANSIBLE-AWS-GSS.txt
+      Four GSS POC scenarios on AWS
+
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+      Send before guessing Jenkins / AWS answers
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+      Dummy playbook connectivity first
+
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+      Build zip only
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+      Local IIS Copy Files (not EBS deploy)
+
+  docs/fixes/MSI-Install-Deploy-Steps.txt
+      msiexec / service verify
+
+
+================================================================================
+END
+================================================================================
