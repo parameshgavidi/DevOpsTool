@@ -1,0 +1,543 @@
+================================================================================
+POC — JENKINS + ANSIBLE + AWS (THREE GSS PATTERNS)
+File: docs/fixes/POC-JENKINS-ANSIBLE-AWS-GSS.txt
+
+Follow-along notepad. Tick each scenario as it goes green.
+Goal: prove three application deployment patterns on
+AWS-hosted Windows servers, using Jenkins for build /
+artifact creation and Ansible for deploy.
+
+This is three patterns but FOUR POC scenarios, because
+GSS Web has two methods (file-copy AND MSI).
+
+  POC 1A  GSS Web     — Jenkins artifacts, Ansible copies
+                        files, IIS serves the site
+  POC 1B  GSS Web     — Jenkins MSI, Ansible installs,
+                        IIS site / pool still valid
+  POC 2   GSS API     — Jenkins artifacts, Ansible copies,
+                        API health endpoint responds
+  POC 3   File Loader — Jenkins MSI, Ansible installs,
+                        Windows service runs a test file
+
+Use the DEV IIS+MSI tracker and one-developer plan for
+the shared Jenkins / Artifactory / recovery machinery:
+
+  docs/fixes/WINDOWS-DEPLOY-IIS-MSI-DEV-TASKS.txt
+  docs/fixes/WINDOWS-DEPLOY-ONE-DEVELOPER-PLAN.txt
+
+Do NOT touch production repositories, production Jenkins
+jobs, or SonarQube / Xray / SDF Bronze workflows.
+
+Resource: 1 developer.
+Estimate: 31–46 hours (4–6 developer days).
+Calendar: 2–3 weeks, including external waits.
+================================================================================
+
+
+PLACEHOLDERS — fill before POC 1A
+---------------------------------
+  JENKINS_URL          = https://ebs.usps.gov
+  BUILD_FOLDER         = Applications / 1369 - GSS / Build
+                         (build jobs only — do not deploy from here)
+  DEPLOY_JOB           = (shared Deploy Only — DEV or SIT, or
+                         the dedicated DEV job DevSecOps names)
+  TEST_REPO            = (approved test repo / branch)
+  AWS_ACCOUNT          =
+  AWS_REGION           =
+  AWS_DEV_WEB_HOST     = (Windows + IIS for GSS Web)
+  AWS_DEV_API_HOST     = (may be the same host — write it anyway)
+  AWS_DEV_SVC_HOST     = (File Loader Windows service host)
+  IIS_SITE_WEB         =
+  IIS_POOL_WEB         =
+  IIS_PATH_WEB         =
+  IIS_URL_WEB          =
+  IIS_SITE_API         =
+  IIS_POOL_API         =
+  API_HEALTH_URL       =
+  MSI_WEB_ENTRY        = .msi / Setup.exe
+  MSI_LOADER_ENTRY     = .msi / Setup.exe
+  SERVICE_LOADER       = (File Loader service name)
+  ARTIFACT_WEB_ZIP     =
+  ARTIFACT_WEB_MSI     =
+  ARTIFACT_API_ZIP     =
+  ARTIFACT_LOADER_MSI  =
+  DEPLOY_ENV           = (exact manifest key)
+  RUN_ID_1A            =
+  RUN_ID_1B            =
+  RUN_ID_2             =
+  RUN_ID_3             =
+
+Do not commit AWS keys, Tower tokens, or ucd_{EIR}_ebs secrets.
+
+Answers you may still need are listed in:
+
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+
+Do not mix GSSWeb Copy Files with MSI until that file's
+question 15 / 24 / 25 is answered.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+FOUNDATION   Guide, templates, AWS DEV prerequisites     1–2 days
+POC 1A       GSS Web artifact / file-copy                4–6 hours
+POC 1B       GSS Web MSI                                 4–6 hours
+POC 2        GSS API artifact / file-copy                3–5 hours
+POC 3        File Loader Windows service MSI             5–7 hours
+RECOVERY     Failure handling + rerun                    3–5 hours
+MATRIX       All four scenarios + versions + health      3–4 hours
+HANDOFF      Jobs, artifacts, logs, gaps                 2–3 hours
+
+Start with 1A. That is the reusable Jenkins + Ansible
+pattern. Do not begin 1B/2/3 until 1A is green, unless
+DevSecOps has already given you a working MSI action
+and you are only swapping the payload.
+
+If you only have 15 minutes: fill PLACEHOLDERS, read
+FOUNDATION, confirm the Ansible connection test is green.
+
+
+--------------------------------------------------------------------------------
+IMPORTANT DISTINCTIONS (keep straight)
+--------------------------------------------------------------------------------
+Pattern                         What Jenkins makes     What Ansible does
+------------------------------  ---------------------  -----------------------
+Web / API artifact (1A, 2)      published files ZIP    copy onto Windows,
+                                                       IIS site / app config
+Web MSI (1B)                    installer ZIP          copy + silent install
+File Loader MSI (3)             installer ZIP          copy + silent install
+                                                       + service confirm
+
+GSS product map in this repo (names you already use):
+
+  GSS Web / GSSDMI     WebV3\gssweb  OR  website MSI
+                       GSSWebSiteInstaller.msi
+  GSS API              Web Services\GSSApi  (no MSI —
+                       publish / Copy Files only)
+  File Loader          Windows service MSI (confirm the
+                       real product / setup project with
+                       the app team — this repo does not
+                       yet pin a File Loader path)
+
+Do not use the website MSI for POC 1A.
+Do not use Copy Files for POC 1B or POC 3.
+Do not use dotnet build for classic GSSWeb (MSBuild /
+FolderProfile — see the local IIS notepad).
+
+
+================================================================================
+FOUNDATION AND PREREQUISITES
+================================================================================
+Estimated: 1–2 working days (tracker-equivalent Tasks 1–3).
+Hours in the POC table: 3–4 (guide) + 2–3 (POC repo) +
+2–3 (AWS DEV) = 7–10, shared across all four scenarios.
+
+[ ] Deployment guide and one working Jenkins run reviewed
+[ ] Artifactory manifest + payload ZIP layout understood
+[ ] Jenkins request → Ansible execution → log path traced
+[ ] Isolated TEST repo or approved TEST branch ready
+[ ] Test job / DEV deploy configuration ready
+[ ] AWS Windows DEV hosts reachable from the deploy identity
+[ ] IIS present on the web/API hosts
+[ ] Required runtimes present (v4.0 / Hosting Bundle / etc.)
+[ ] Ansible templates for file-copy AND MSI supplied by
+    DevSecOps (or the gap is written — do not invent plays)
+
+Prove Jenkins → Ansible before a real deploy:
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+
+Build a zip without deploying:
+
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+  jenkins/Jenkinsfile.gss-web-build
+
+Local laptop proof (not AWS):
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+  docs/fixes/MSI-Install-Deploy-Steps.txt
+
+Existing deploy actions can be reused?  Y / N / unknown
+If N: stop and re-estimate after the template gap.
+The 31–46 hour range assumes reuse, not new playbooks.
+
+
+================================================================================
+POC 1A — GSS WEB ARTIFACT / FILE-COPY
+================================================================================
+Hours: 4–6
+When green: Jenkins published the web payload; Ansible
+copied files to the correct IIS path; the DEV URL serves
+that version.
+
+Sequence
+  1. Build / publish GSSWeb the same way the working
+     example does (FolderProfile / published files, not
+     the website MSI).
+  2. ZIP with payload manifest at the root.
+  3. Publish versioned ZIP to Artifactory.
+  4. Deploy request: host_list = AWS_DEV_WEB_HOST,
+     deploy_env matches the manifest, artifact_path =
+     ARTIFACT_WEB_ZIP.
+  5. Ansible copies files to IIS_PATH_WEB.
+  6. App pool recycle / start as the template already does.
+     Do not add a new recycle step unless the template
+     owner says the existing action does not.
+
+Validate
+[ ] Jenkins run recorded     RUN_ID_1A: ________________
+[ ] Artifact version:        ____________________________
+[ ] Files on IIS_PATH_WEB match the ZIP (spot-check a DLL
+    timestamp or version file)
+[ ] IIS site / pool healthy
+[ ] IIS_URL_WEB opens
+[ ] Deployed version visible in the app or a version page
+[ ] One representative UI function works
+
+This is the baseline pattern. POC 2 reuses it.
+
+
+================================================================================
+POC 1B — GSS WEB MSI
+================================================================================
+Hours: 4–6
+When green: Jenkins produced the website MSI; Ansible
+copied and ran it; installation and the IIS app work.
+
+Reuse the Jenkins / Ansible path from 1A. Swap the payload
+and the MSI action — do not clone a second production job.
+
+Sequence
+  1. Build GSSWebSiteInstaller (Release) so both
+     *.msi and setup.exe exist.
+  2. Confirm entry point with Windows Operations
+     (msiexec the .msi vs setup.exe).
+  3. Package installer files + manifest at ZIP root.
+  4. Publish ARTIFACT_WEB_MSI (different path from 1A).
+  5. Ansible transfers and runs silent install.
+  6. Confirm installer log path on AWS_DEV_WEB_HOST.
+
+Validate
+[ ] RUN_ID_1B:               ____________________________
+[ ] Artifact version:        ____________________________
+[ ] Silent arguments used:   ____________________________
+[ ] Installer exit / product code OK
+[ ] Installer log saved:     ____________________________
+[ ] IIS site / pool still valid after install
+[ ] IIS_URL_WEB opens on the MSI-deployed version
+[ ] Representative function still works
+
+Do not assume the MSI configures the IIS site. If the
+template still needs a site/pool, that is a recorded
+Ansible step, not a surprise.
+
+
+================================================================================
+POC 2 — GSS API ARTIFACT / FILE-COPY
+================================================================================
+Hours: 3–5
+When green: Jenkins published API artifacts; Ansible
+deployed them under the intended IIS site/application;
+the health endpoint responds.
+
+Reuse 1A. Change the payload, destination, and health URL.
+
+Sequence
+  1. dotnet publish GSS API (this app is NOT classic
+     Web Forms). See:
+
+       docs/fixes/gss-api-build-publish.txt
+
+  2. ZIP published output + manifest at root.
+  3. Publish ARTIFACT_API_ZIP (do not overwrite the
+     Web zip name — see EBS Build notepad PART 10).
+  4. Ansible copies onto AWS_DEV_API_HOST at the API
+     physical path / IIS application.
+  5. Hit API_HEALTH_URL.
+
+Validate
+[ ] RUN_ID_2:                ____________________________
+[ ] Artifact version:        ____________________________
+[ ] Deploy path on host:     ____________________________
+[ ] Health endpoint 200 (or the agreed success code)
+[ ] Representative API response (one real GET/POST)
+[ ] Deployed version header or config confirmed
+
+Do not deploy API with the GSSWeb MSI.
+Do not point two jobs at the same Artifactory ZIP name.
+
+
+================================================================================
+POC 3 — FILE LOADER WINDOWS SERVICE MSI
+================================================================================
+Hours: 5–7
+When green: Jenkins built the File Loader MSI; Ansible
+installed or upgraded it; the Windows service is running
+and has processed one test file.
+
+Confirm with the app team before packaging:
+
+  Product / setup project:   ________________________________
+  SERVICE_LOADER name:       ________________________________
+  Install path:              ________________________________
+  Service account:           ________________________________
+  Startup type expected:     Automatic / Manual / Delayed
+  Test file location:        ________________________________
+  Service log path:          ________________________________
+  Does the MSI configure the service, or must Ansible? ______
+
+Sequence
+  1. Jenkins builds the MSI (keep setup.exe if the
+     product ships it).
+  2. Package + manifest; publish ARTIFACT_LOADER_MSI.
+  3. Ansible copies to AWS_DEV_SVC_HOST and runs silent
+     install.
+  4. If the MSI does not leave the service Running /
+     Automatic, Ansible (or a documented manual step)
+     sets startup type and starts it.
+  5. Drop one test file. Confirm it was processed.
+  6. Read service logs.
+
+Validate
+[ ] RUN_ID_3:                ____________________________
+[ ] Artifact version:        ____________________________
+[ ] Silent arguments:        ____________________________
+[ ] Service installed
+[ ] Startup type correct
+[ ] Service state Running
+[ ] Test file processed
+[ ] Service log has no blocking error
+[ ] Installed product version matches the MSI
+
+Do not assume msiexec success means the service is
+operational. Tick service state and the test file
+separately.
+
+MSI command details:
+
+  docs/fixes/MSI-Install-Deploy-Steps.txt
+
+
+================================================================================
+FAILURE AND RECOVERY
+================================================================================
+Hours: 3–5
+When green: one agreed failure has been tested, rerun
+behavior is known, and final versions are recorded.
+
+Agree the scenario with DevSecOps / Operations first.
+Suggested DEV scenario (same as the IIS+MSI plan):
+
+  Web file-copy (1A) succeeds; MSI (1B or 3) fails.
+
+Then confirm:
+[ ] Failure is visible in Jenkins and downstream logs
+[ ] Rerun / retry of the failed action only — what happens
+    to the already-deployed component?
+[ ] Restore procedure if retry is not allowed
+[ ] Final versions of every component involved
+[ ] Decision owner named
+
+Do not assume a multi-component rollback.
+
+Write the result into the one-developer handoff packet:
+
+  docs/fixes/WINDOWS-DEPLOY-ONE-DEVELOPER-PLAN.txt
+  STEP 8 — HANDOFF — RECOVERY
+
+
+================================================================================
+CONSOLIDATED END-TO-END MATRIX
+================================================================================
+Hours: 3–4
+When green: all four scenarios have been run (or re-run)
+cleanly, versions match, logs exist, apps/services are
+healthy.
+
+             Run ID      Artifact ver    Host           Health
+-----------  ----------  --------------  -------------  ------
+POC 1A Web
+  files      __________  ______________  _____________  ______
+POC 1B Web
+  MSI        __________  ______________  _____________  ______
+POC 2 API
+  files      __________  ______________  _____________  ______
+POC 3 File
+  Loader     __________  ______________  _____________  ______
+
+[ ] All four Jenkins runs traceable
+[ ] All four artifact URLs resolve to those versions
+[ ] IIS Web, IIS API, and File Loader service healthy
+[ ] Recovery note attached
+[ ] Production jobs still untouched
+
+
+================================================================================
+TECHNICAL VALIDATIONS (tick during each POC, not after)
+================================================================================
+Jenkins
+[ ] Source branch correct
+[ ] Build configuration correct
+[ ] Release version stamped
+[ ] Artifact actually produced (zip or msi inside the ZIP)
+
+Artifactory
+[ ] Versioned artifact (no overwrite of another component)
+[ ] Payload ZIP structure matches the template
+[ ] Manifest at ZIP root (or documented exception)
+[ ] Resolved URL returns this version
+
+Ansible
+[ ] Target hosts are the DEV AWS Windows boxes
+[ ] deploy_env mapping matches the manifest
+[ ] Credentials / become identity work
+[ ] Execution permissions on the target
+[ ] Downstream logs retained
+
+IIS artifact deploy (1A, 2)
+[ ] Destination path correct
+[ ] App pool behavior correct
+[ ] Config / secrets path agreed
+[ ] Application available
+
+Web MSI (1B)
+[ ] Silent arguments
+[ ] Installation result
+[ ] Installer logs
+[ ] Application available
+
+API (2)
+[ ] Deploy path
+[ ] Health endpoint
+[ ] Representative API response
+
+Windows service (3)
+[ ] Service name, path, account, startup type
+[ ] Service state
+[ ] File-processing behavior
+
+Recovery
+[ ] Failure detected
+[ ] Retry behavior known
+[ ] Safe restoration known
+[ ] Final versions verified
+
+
+================================================================================
+DEPENDENCIES AND ASSUMPTIONS
+================================================================================
+[ ] Jenkins and Ansible access
+[ ] AWS Windows DEV servers provisioned and reachable
+[ ] Deployment identity has permissions
+[ ] Existing build jobs, or approved means to create them
+[ ] Ansible templates / actions from DevSecOps
+[ ] Artifactory publish + retrieve
+[ ] Source, build dependencies, app config, MSI packaging
+[ ] Templates reusable without substantial new development
+[ ] External waits and provisioning delays EXCLUDED from
+    the 31–46 hour range
+
+If File Loader's setup project / service name is not
+known by the time you reach POC 3, that is a dependency,
+not a 5–7 hour task. Log it and keep the hour count honest.
+
+
+================================================================================
+ACCEPTANCE CRITERIA — POC COMPLETE WHEN
+================================================================================
+[ ] GSS Web deploys by artifact / file-copy (1A)
+[ ] GSS Web deploys by MSI (1B)
+[ ] GSS API deploys by artifact / file-copy (2)
+[ ] File Loader MSI installs and the service starts (3)
+[ ] All four have Jenkins runs, artifact versions, logs
+[ ] App and service health verified in DEV
+[ ] At least one agreed failure + recovery tested
+[ ] Process, prerequisites, limitations, handoff documented
+[ ] Existing production workflows and compliance scans
+    unaffected
+
+Recommend to the team: approve 31–46 developer hours,
+target 2–3 calendar weeks. Start with 1A, then MSI, API,
+and the Windows service. Revise after FOUNDATION if the
+reference pipeline is missing or new actions are required.
+
+
+================================================================================
+ESTIMATE SUMMARY
+================================================================================
+  Resource:           1 developer
+  Effort:             31–46 hours
+  Equivalent:         4–6 developer days
+  Calendar:           2–3 weeks
+  Shared with:        the IIS+MSI DEV tracker (do not
+                      double-count discovery / Jenkins path
+                      if you are running both notepads)
+
+POC table (hours, one developer, reusable templates):
+
+  #   Task                                              Hours
+  --  ------------------------------------------------  -----
+  1   Review guide + Jenkins/Ansible workflow           3–4
+  2   POC repo + DEV deploy configuration               2–3
+  3   AWS Windows DEV prerequisites                     2–3
+  4   POC 1A GSS Web artifacts                          4–6
+  5   POC 1B GSS Web MSI                                4–6
+  6   POC 2 GSS API artifacts                           3–5
+  7   POC 3 File Loader MSI + service                   5–7
+  8   Failures and recovery                             3–5
+  9   Consolidated end-to-end                           3–4
+  10  Documentation and handoff                         2–3
+      TOTAL                                             31–46
+
+
+================================================================================
+POC HANDOFF (short)
+================================================================================
+Job(s) used:             ________________________________
+Test repo / branch:      ________________________________
+1A artifact + RUN_ID:    ________________________________
+1B artifact + RUN_ID:    ________________________________
+2  artifact + RUN_ID:    ________________________________
+3  artifact + RUN_ID:    ________________________________
+Log locations:           ________________________________
+Recovery owner:          ________________________________
+Limitations:             ________________________________
+Next promotion (if any): SIT / CAT / PROD — separately
+                         estimated, not this notepad
+
+
+================================================================================
+RELATED FILES
+================================================================================
+  docs/fixes/WINDOWS-DEPLOY-IIS-MSI-DEV-TASKS.txt
+      Shared IIS+MSI DEV task tracker
+
+  docs/fixes/WINDOWS-DEPLOY-ONE-DEVELOPER-PLAN.txt
+      Shared how-to, risks, full handoff packet
+
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+      Jenkins URL, IAM, IIS vs MSI vs SQL order
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+      Dummy playbook first
+
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+      GSS Web Build zip (no deploy)
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+      Local GSSWeb Copy Files
+
+  docs/fixes/MSI-Install-Deploy-Steps.txt
+      msiexec + service verify
+
+  docs/fixes/gss-api-build-publish.txt
+      GSS API publish command
+
+  jenkins/Jenkinsfile.gss-web-build
+      Build-only pipeline script
+
+
+================================================================================
+END
+================================================================================
