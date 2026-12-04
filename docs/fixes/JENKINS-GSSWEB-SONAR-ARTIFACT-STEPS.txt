@@ -1,0 +1,622 @@
+================================================================================
+EBS JENKINS — GSSWEB THE SAME WAY AS "CHECK SONAR NEW BLOCKER"
+File: docs/fixes/JENKINS-GSSWEB-SONAR-ARTIFACT-STEPS.txt
+
+Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
+
+You already opened the Java sample (screenshots):
+
+  Jenkins / Sample Jobs / Sonar Scan / Check Sonar New Blocker...
+  / Configuration
+
+That sample is Maven / JPetstore (EIR 9999, pom_jdk11.xml, .war).
+GSSWeb is .NET Framework Web Forms (EIR 1369, MSBuild, .zip).
+Same Jenkins screens. Same Sonar host. Same Artifactory + security_gate.
+Different build command and different Sonar scanner.
+
+New job name (this notepad):
+
+  Check Sonar New Blocker GSSWeb
+  Full name:  app/1369/Build/Check Sonar New Blocker GSSWeb
+
+Paste file for the Pipeline script:
+
+  jenkins/Jenkinsfile.gss-web-sonar
+
+This is NOT:
+  - the Sample Jobs Java job (do not edit that job)
+  - the artifacts-only job  GSS Web Build
+    (docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt)
+  - the local laptop job GSSWebIIS (copy into localhost IIS)
+  - the MAUI DevOps tool BUILD tab
+  - gss-utilities / DevOpsTool as the Git URL
+    (that repo is this notepad's home; GSSWeb source is gss-root)
+================================================================================
+
+
+MAIN POINTS (read this first)
+-----------------------------
+1. Copy the SAMPLE JOB'S JENKINS SCREENS, not its Maven script.
+   General: Discard old builds, Log Rotation, 365 days, max 5.
+   Triggers: all off for the first run.
+   Pipeline: Definition = Pipeline script. Groovy Sandbox ON.
+
+2. GSSWeb is .NET, not Java.
+   Sample Build:   mvn clean package -f pom_jdk11.xml
+   GSSWeb Build:   MSBuild GSSWebComponent.csproj + zip the website folder
+   Do not add Maven. Do not add pom.xml. Do not use dotnet restore / build.
+
+3. Use Sonar the same way, with the .NET scanner.
+   Sample:  mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+            -Dsonar.host.url=https://sonar.usps.gov
+            -Dsonar.token=...  -Dsonar.projectKey=...
+            branch scan vs PR scan (two stages, same when-conditions)
+   GSSWeb:  SonarScanner.MSBuild.exe begin
+            MSBuild Rebuild
+            SonarScanner.MSBuild.exe end
+            Same host https://sonar.usps.gov
+            Same credential ID  sonar_api_key
+            Same two stages: SonarQube Scan Branch  and  SonarQube Scan PR
+   .NET scanner MUST wrap a rebuild. Maven can scan after package.
+   That is why the GSSWeb Sonar stage rebuilds GSSWebComponent.
+
+4. Generate build artifacts the same way, plus a Jenkins copy.
+   Sample upload:  target/jpetstore.war
+                   → eir-9999-snapshot/gov/usps/eir9999/jpetstore/...war
+   GSSWeb upload:  artifacts/gssweb-iis.zip
+                   → eir-1369-snapshot/gov/usps/eir1369/gssweb/...zip
+   Then:  jf rt build-publish
+          security_gate
+   This notepad also archives artifacts/* on the Jenkins build page
+   so you can download the zip even before Artifactory is confirmed.
+
+5. Deploy stage stays echo-only, same as the sample.
+   security_gate must be green first. IIS / Ansible is a later Deploy job.
+
+6. Git URL is GSS source (gss-root), not this DevOps tool repo.
+   Screenshot of  git remote -v  on
+     F:\GSS\AppDev\gss-utilities\GssDevOpsAutomationTool
+   is THIS notepad's git remote. Do not scan that repo as GSSWeb.
+
+
+JAVA SAMPLE → .NET GSSWEB
+-------------------------
+  Sample job          Check Sonar New Blocker (JPetstore)
+  GSSWeb job          Check Sonar New Blocker GSSWeb
+
+  agent               any  (Java can be any. GSSWeb needs MSBuild
+                            on that node — copy a sibling GSS label
+                            if agent any lands on a Linux node.)
+
+  tools               Sample: Maven 3.9.10 + OpenJDK 21, Build uses JDK 11
+                      GSSWeb: OpenJDK 21 only (scanner needs Java)
+                              no Maven, no JDK 11 override
+
+  credentials         sonar_api_key          SAME
+                      GitHubRead             SAME id unless sibling GSS
+                                             jobs use a different one
+                      deploy9999             → deploy1369 (or the real
+                                             1369 Artifactory id)
+
+  SONAR_KEY           9999:JPetstore         → 1369:GSSWeb
+  SONAR_PROJECTNAME   9999 - JPetstore       → 1369 - GSSWeb
+  SONAR_BRANCH        master                 copy from sibling GSS job
+  RELEASE             2.9.0                  your GSSWeb version
+  STATUS_NOTIFY       myemail@usps.gov       your email
+
+  SCM git url         github.usps.gov/itas/ebs-sample-jpetstore
+                      → GSS gss-root (copy from GSS DispatchService Build)
+
+  Build output        jpetstore.war          → gssweb-iis.zip
+  Sonar scanner       sonar-maven-plugin     → SonarScanner.MSBuild.exe
+  Sonar host          https://sonar.usps.gov SAME
+  Artifactory         https://artifactory.usps.gov  SAME
+  security_gate       same command in the bat block
+  Tests               junit + jacoco         → echo (no Maven reports)
+  Deploy              echo placeholder       SAME (echo only)
+
+
+PLACEHOLDERS — swap before Save
+-------------------------------
+  JENKINS_FOLDER           = Applications / 1369 - GSS / Build
+  FOLDER_FULL_NAME         = app/1369/Build
+  NEW_JOB_NAME             = Check Sonar New Blocker GSSWeb
+  SAMPLE_JOB               = Sample Jobs / Sonar Scan / Check Sonar New Blocker
+  GIT_URL                  = https://github.usps.gov/appdev/gss-root.git
+                             (GSS source. NOT gss-utilities. NOT DevOpsTool.)
+  SONAR_BRANCH             = master
+  GIT_CREDENTIAL_ID        = GitHubRead
+  SONAR_CREDENTIAL_ID      = sonar_api_key
+  SONAR_KEY                = 1369:GSSWeb
+  SONAR_PROJECTNAME        = 1369 - GSSWeb
+  RELEASE                  = 1.0.0
+  STATUS_NOTIFY            = myemail@usps.gov
+  ARTIFACTORY_CREDENTIAL   = deploy1369
+  ARTIFACTORY_REPO         = eir-1369-snapshot
+  ARTIFACT_ZIP             = gssweb-iis.zip
+  COMPONENT_REL            = Shared Components\GSSWebComponent\GSSWebComponent.csproj
+  SITE_REL                 = WebV3\gssweb\gssweb
+  SONAR_HOST_URL           = https://sonar.usps.gov
+  ARTIFACTORY_URL          = https://artifactory.usps.gov
+  JDK_TOOL_NAME            = OpenJDK 21
+                             (copy the exact string from the sample job)
+
+If a sibling GSS job or the Jenkins team already created a Sonar
+project for 1369, use THAT key / name / Artifactory credential.
+Do not invent a second Sonar project if one exists.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+PART 1  Open the sample job. Write down IDs. Do not Save it.
+PART 2  Copy Git / agent from a sibling GSS * Build job
+PART 3  Confirm you are in app/1369/Build
+PART 4  New Item → Pipeline
+PART 5  General tab (same clicks as the screenshots)
+PART 6  Triggers tab (all off)
+PART 7  Pipeline tab: paste Jenkinsfile, swap PLACEHOLDERS
+PART 8  Save → Build Now
+PART 9  Verify Console, Jenkins zip, Sonar, Artifactory
+PART 10 What green means
+PART 11 Daily use
+PART 12 Troubleshooting
+
+If you only have 15 minutes: PART 1, 2, 3, 4, 5, 7, 8.
+You can finish PART 9 on the green build.
+
+
+================================================================================
+PART 1 — READ THE SAMPLE JOB (DO NOT CHANGE IT)
+================================================================================
+1. Jenkins breadcrumb:
+
+     Jenkins / Sample Jobs / Sonar Scan / Check Sonar New Blocker...
+     / Configuration
+
+2. Left column is:  General, Triggers, Pipeline, Advanced.
+   You will use the same four on the GSSWeb job.
+
+3. Write down, then leave without Save:
+
+     environment / credentials
+       credentials('sonar_api_key')     → SONAR_CREDENTIAL_ID
+       credentialsId: 'GitHubRead'      → GIT_CREDENTIAL_ID
+                                         (confirm against PART 2)
+       credentialsId: 'deploy9999'      → 1369 equivalent
+       SONAR_KEY / SONAR_PROJECTNAME    → pattern  EIR:Name
+       SONAR_BRANCH                     → master or main
+       tools jdk                        → exact name, usually OpenJDK 21
+       sonar.host.url                   → https://sonar.usps.gov
+       jf url                           → https://artifactory.usps.gov
+
+     General
+       Discard old builds             CHECKED
+       Strategy                       Log Rotation
+       Days to keep builds            365
+       Max # of builds to keep        5
+       Enabled                        ON
+
+     Pipeline
+       Definition                     Pipeline script
+       Use Groovy Sandbox             CHECKED
+
+4. Do not click Save. Do not click Build Now on the sample.
+   Click  Jenkins  or  Applications  in the breadcrumb and go to
+   1369 - GSS.
+
+
+================================================================================
+PART 2 — COPY GIT / AGENT FROM A SIBLING GSS BUILD JOB
+================================================================================
+The sample Git URL is JPetstore. GSSWeb is a different repo.
+
+1. Open  Applications / 1369 - GSS / Build
+2. Open  GSS DispatchService Build  (or GSS Web Build if it exists)
+   → Configure
+3. Write down, then leave without Save:
+
+     Git URL              = GIT_URL  (must contain WebV3\gssweb)
+     Credentials ID       = GIT_CREDENTIAL_ID
+     Branch               = SONAR_BRANCH
+     Agent / label        = if not blank, copy it into the script
+                            instead of  agent any
+
+4. If GIT_URL is this DevOps tool / gss-utilities, that is the
+   WRONG repo for this job. Ask which Git repo holds
+   WebV3\gssweb\gssweb and Shared Components\GSSWebComponent.
+
+
+================================================================================
+PART 3 — CONFIRM YOU ARE IN THE BUILD FOLDER
+================================================================================
+1. Breadcrumb must read:
+
+     Jenkins  /  Applications  /  1369 - GSS  /  Build
+
+2. Full folder name:  app/1369/Build
+3. Left column shows  New Item.
+
+If EBS already has a  Sonar Scan  folder under 1369 - GSS, you
+may create the job there instead so it sits next to other Sonar
+jobs. Write the folder you used. Do not create it under
+Sample Jobs.
+
+
+================================================================================
+PART 4 — CREATE THE NEW ITEM
+================================================================================
+You are in  app/1369/Build  (or the 1369 Sonar folder from PART 3).
+
+1. Left column →  New Item.
+2. Enter item name:
+
+     Check Sonar New Blocker GSSWeb
+
+   Same idea as the sample name, with GSSWeb on the end.
+   Do not name it GSSWebIIS. Do not overwrite GSS Web Build.
+
+3. Select  Pipeline.
+   Do not pick Freestyle, Multi-branch, or Folder.
+
+4. Optional:  Copy from  the sample job if the field can see
+   Sample Jobs. That copies Discard old builds / Groovy Sandbox.
+   You will still replace the whole script in PART 7.
+   If Copy from cannot see the sample, skip it. Pipeline → OK
+   is enough.
+
+5. Click  OK.
+
+Breadcrumb should look like:
+
+  Jenkins / Applications / 1369 - GSS / Build /
+  Check Sonar New Blocker GSSWeb
+
+
+================================================================================
+PART 5 — GENERAL TAB (MATCH THE SCREENSHOTS)
+================================================================================
+You are on  Configure. Left column: General (selected).
+
+1. Description (optional):
+
+     EBS CI for GSSWeb (.NET). Same screens as Sample Jobs /
+     Check Sonar New Blocker. MSBuild + SonarScanner.MSBuild +
+     zip to Artifactory + security_gate. Deploy is echo only.
+
+2. Enable project-based security          UNCHECKED
+3. Block build if certain jobs are running UNCHECKED
+
+4. Discard old builds                     CHECKED
+   Strategy:  Log Rotation
+   Days to keep builds:                   365
+     (if not empty, build records are only kept up to this number of days)
+   Max # of builds to keep:               5
+     (if not empty, only up to this number of build records are kept)
+
+5. Enabled                                ON  (blue toggle)
+
+6. Leave UNCHECKED (same as the sample screenshot):
+
+     Do not allow concurrent builds
+     Do not allow the pipeline to resume if the controller restarts
+     GitHub project
+     Needs percentage based access to slave's resources
+     Can run only single instance per slave
+     Permission to Copy Artifact
+     Pipeline speed/durability override
+     Preserve stashes from completed builds
+     Restrict build execution causes
+
+   ServiceNow DevOps Settings — leave UNCHECKED:
+
+     Ignore ServiceNow DevOps errors
+     This project is parameterized
+     Throttle builds
+     Prepare an environment for the run
+
+Do not click Save yet. Click  Triggers  in the left column.
+
+
+================================================================================
+PART 6 — TRIGGERS TAB (ALL OFF FOR THE FIRST RUN)
+================================================================================
+Same as the sample. First run is  Build Now, not a hook.
+
+Leave UNCHECKED:
+
+  Build after other projects are built
+  Build periodically
+  Build when another project is promoted
+  Build whenever a SNAPSHOT dependency is built
+  Enable Artifactory trigger
+  GitHub hook trigger for GITScm polling
+  Poll SCM
+  Trigger builds remotely (e.g., from scripts)
+
+Do not click Save yet. Click  Pipeline  in the left column.
+
+
+================================================================================
+PART 7 — PIPELINE TAB (PASTE THE .NET SCRIPT)
+================================================================================
+1. Definition:  Pipeline script
+   (not Pipeline script from SCM on the first run)
+
+2. Open this repo file (GitHub or your local clone):
+
+     jenkins/Jenkinsfile.gss-web-sonar
+
+   Select all. Copy. Paste into the Script box.
+   Replace the whole box. Do not append to leftover Maven text.
+
+3. In the pasted script, swap PLACEHOLDERS to match PART 1 and PART 2:
+
+     SONAR_KEY
+     SONAR_PROJECTNAME
+     SONAR_BRANCH
+     RELEASE
+     STATUS_NOTIFY
+     GIT_URL                 (gss-root, not gss-utilities)
+     GIT_CREDENTIAL_ID
+     ARTIFACTORY_CREDENTIAL  (environment; shows up in Console set)
+     credentialsId: 'deploy1369'  in stage Upload Artifacts
+                             (sample uses 'deploy9999' — swap to the
+                             real 1369 Artifactory id)
+     ARTIFACTORY_REPO
+     jdk 'OpenJDK 21'        (exact tool name from the sample)
+     credentials('sonar_api_key')
+
+4. Confirm these are NOT in the script:
+
+     maven 'Maven 3.9.10'
+     pom_jdk11.xml
+     mvn
+     jpetstore.war
+     eir-9999-snapshot
+     deploy9999
+     git url for ebs-sample-jpetstore
+     git url for gss-utilities
+     IIS / Ansible / msiexec stages
+
+5. Confirm these ARE in the script, in this order (same names
+   as the sample):
+
+     Initialize
+     SCM
+     Build
+     SonarQube Scan Branch
+     SonarQube Scan PR
+     Upload Artifacts to Artifactory
+     Publish test results
+     Deploy                  (echo only)
+
+6. Use Groovy Sandbox                     CHECKED
+   (checkbox under the script, same as the sample)
+
+7. Click  Save  (not Apply only).
+
+
+================================================================================
+PART 8 — BUILD NOW
+================================================================================
+1. You are on the job Status page
+   Check Sonar New Blocker GSSWeb
+2. Click  Build Now.
+3. Click the new build number → Console Output.
+
+While it runs you should see, in order:
+
+  java version ...            (OpenJDK 21 from tools)
+  Cloning / git checkout ...
+  Using MSBuild: ...
+  Building ... GSSWebComponent.csproj
+  Copied ... GSSWebComponent.dll
+  Artifact: ... gssweb-iis.zip  size=...
+  SonarScanner begin ...
+  MSBuild Rebuild ...
+  SonarScanner end ...
+  Archiving artifacts
+  jf rt ping ...
+  jf rt upload ... gssweb-...zip
+  jf rt build-publish
+  security_gate
+  echo Deployment steps...
+  Finished: SUCCESS
+
+Do not click Build Now on the Java sample job.
+Do not click Build Now on DispatchService / DataManagement.
+
+
+================================================================================
+PART 9 — VERIFY SONAR AND ARTIFACTS
+================================================================================
+On THAT build number (not only Console):
+
+A. Jenkins artifacts
+   Left column → Artifacts
+   You must see:
+     artifacts/gssweb-iis.zip
+     artifacts/build-manifest.json
+   Zip size must not be 0.
+   Open build-manifest.json: gitCommit is a SHA, sonarKey is 1369:GSSWeb.
+
+B. SonarQube
+   Browser:  https://sonar.usps.gov
+   Open project  1369:GSSWeb  (or the key you set).
+   Latest analysis is this build's commit / version RELEASE.
+   Quality Gate: look for new blockers (that is what the sample
+   job name means). security_gate in Console must agree.
+
+C. Artifactory
+   Browser:  https://artifactory.usps.gov
+   Path like:
+     eir-1369-snapshot/gov/usps/eir1369/gssweb/<RELEASE>-SNAPSHOT/
+     gssweb-<RELEASE>-SNAPSHOT.zip
+   If jf rt upload failed, Jenkins still has the zip from (A).
+   Fix the credential / repo key, then Build Now again.
+
+If Console is SUCCESS but Artifacts is empty, you looked at
+the job page instead of build #N, or archiveArtifacts did not
+match artifacts/*. Open the build number.
+
+
+================================================================================
+PART 10 — WHAT GREEN MEANS
+================================================================================
+Green  Check Sonar New Blocker GSSWeb  means:
+
+  Git cloned gss-root
+  GSSWebComponent.dll built with MSBuild
+  artifacts/gssweb-iis.zip is on THAT Jenkins build
+  SonarScanner for .NET published to https://sonar.usps.gov
+  jf uploaded the zip and ran security_gate
+  Deploy stage printed the echo (no IIS change)
+
+It does NOT mean:
+
+  IIS / SIT / CAT / PRD was updated
+  Ansible ran
+  Maven / JPetstore was involved
+  the DevOps tool repo was scanned
+  unit tests ran (GSSWeb has no surefire/jacoco)
+
+Keep  GSS Web Build  (artifacts only) if you already created it.
+This Sonar job is the sample-shaped CI job. Do not merge IIS
+deploy into it.
+
+
+================================================================================
+PART 11 — DAILY USE
+================================================================================
+Change GSSWeb code on SONAR_BRANCH → push → Build Now
+(or later add Poll SCM / GitHub hook, same checkboxes as PART 6).
+
+Download artifacts/gssweb-iis.zip from the green build.
+That zip is what a Deploy job / Ansible uses after the gate is green.
+
+To keep a build: on the build page, Keep this forever (lock).
+General already discards after 365 days or 5 builds.
+
+
+================================================================================
+PART 12 — TROUBLESHOOTING
+================================================================================
+Job landed under Sample Jobs
+  You copied the sample in the wrong folder. Move or recreate
+  under Applications / 1369 - GSS / Build.
+
+ERROR: Failed to connect to repository / Authentication failed
+  GIT_CREDENTIAL_ID is wrong. Repeat PART 1 and PART 2.
+
+ERROR: GSSWebComponent.csproj not found
+  GIT_URL is gss-utilities / DevOpsTool / JPetstore.
+  Point at gss-root. Console after SCM must show WebV3\gssweb.
+
+MSBuild not found
+  agent any landed on a node without Visual Studio.
+  Java sample can run there. GSSWeb cannot.
+  Copy the sibling GSS * Build label from PART 2.
+
+SonarScanner.MSBuild.exe not found
+  The sample uses sonar-maven-plugin (Java).
+  GSSWeb needs SonarScanner for .NET on the Windows agent.
+  Ask the Jenkins team to install it, or copy the path from
+  another 1369 .NET Sonar job. Do not add Maven to this job.
+
+tools { jdk 'OpenJDK 21' } failed
+  Copy the exact JDK tool name from the sample Configure page.
+
+sonar-maven-plugin / pom_jdk11.xml in Console
+  You did not replace the whole Script box. Repeat PART 7.
+
+401 / 403 from sonar.usps.gov
+  sonar_api_key is missing or not allowed for 1369:GSSWeb.
+  Same credential the sample uses; the Sonar project key must
+  exist (or be creatable) for EIR 1369.
+
+Both branch scan and PR scan ran, or neither ran
+  First run is a single-branch Pipeline script: PR stage skips,
+  Branch stage runs. That is expected.
+  GIT_BRANCH matching /PR-/ would skip the branch stage.
+
+security_gate failed / new blockers
+  Same meaning as the sample job name. Fix issues in Sonar,
+  or use the team's exception process. Do not skip the gate
+  by commenting it out.
+
+jf / deploy1369 failed
+  Credential id is still deploy9999, or 1369 has a different id.
+  Jenkins archive (PART 9 A) still has the zip.
+
+junit / jacoco / surefire missing
+  Expected. GSSWeb is not Maven. Do not add those publishers.
+
+MSB4226 SSRSReports.rptproj
+  You msbuild'd gssweb.sln. Do not. Build only GSSWebComponent.csproj.
+
+aspnet_compiler / CS1647 / MSB4249 dotnet
+  Do not add those. Zip the website folder.
+
+Crystal Reports Backup Files / CS2001
+  Script skips that path. Confirm the real csproj:
+    Shared Components\GSSWebComponent\GSSWebComponent.csproj
+
+Deploy copied files to IIS
+  Wrong. Remove it. Sample Deploy is echo only.
+
+.NET 8 / 9 restore on this job
+  Do not. GSSWeb is .NET Framework Web Forms.
+
+
+================================================================================
+CHECKLIST
+================================================================================
+[ ] Opened sample Check Sonar New Blocker. Did not Save or Build it
+[ ] Wrote down sonar_api_key, GitHubRead, JDK tool name, Sonar URL
+[ ] Wrote down GIT_URL / branch / credential from a sibling GSS job
+[ ] GIT_URL is gss-root (has WebV3\gssweb), not gss-utilities
+[ ] Breadcrumb is Applications / 1369 - GSS / Build (or 1369 Sonar folder)
+[ ] New Item → Check Sonar New Blocker GSSWeb → Pipeline → OK
+[ ] Discard old builds: Log Rotation, 365 days, max 5
+[ ] Triggers all unchecked
+[ ] Pasted jenkins/Jenkinsfile.gss-web-sonar (whole box)
+[ ] SONAR_KEY is 1369:GSSWeb (or the team's existing 1369 key)
+[ ] No Maven / pom / jpetstore / eir-9999 / deploy9999 in the script
+[ ] Use Groovy Sandbox checked
+[ ] Build #1 Finished: SUCCESS
+[ ] artifacts/gssweb-iis.zip downloads from that build
+[ ] Sonar project shows this analysis (no new blockers / gate green)
+[ ] Artifactory has gssweb-<RELEASE>-SNAPSHOT.zip  OR Jenkins zip is kept
+     and Artifactory id is the only remaining swap
+[ ] Deploy stage was echo only
+[ ] Did not edit the Sample Jobs Java job
+[ ] Did not retarget to net8/net9
+
+
+================================================================================
+RELATED FILES
+================================================================================
+  jenkins/Jenkinsfile.gss-web-sonar
+      Paste into the new Pipeline job (this notepad)
+
+  jenkins/Jenkinsfile.gss-web-build
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+      Artifacts-only job GSS Web Build (no Sonar). Keep separate.
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+      Laptop job that also copied into localhost IIS. Not this job.
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+      Credential test before any real Deploy job.
+
+  docs/fixes/gssweb-aspnet-webforms-build-publish.txt
+      Why GSSWeb uses Framework MSBuild, not dotnet.
+
+  docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt
+      If Artifactory credential id for 1369 is unknown.
+
+
+================================================================================
+END
+================================================================================

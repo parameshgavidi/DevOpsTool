@@ -1,0 +1,352 @@
+// EBS job:  Applications / 1369 - GSS / Build / Check Sonar New Blocker GSSWeb
+// Full name: app/1369/Build/Check Sonar New Blocker GSSWeb
+//
+// Same Jenkins screens and stage names as the Java sample:
+//   Sample Jobs / Sonar Scan / Check Sonar New Blocker
+// GSSWeb is classic ASP.NET Web Forms / .NET Framework — not Maven.
+//
+// What this job does:
+//   Initialize → SCM → Build (MSBuild + zip) → SonarQube Scan
+//   → Upload zip to Artifactory + security_gate → test results note
+//   → Deploy is an echo only (same as the sample)
+//
+// What this job does NOT do:
+//   IIS copy, Ansible, msiexec, dotnet restore/build, msbuild of gssweb.sln
+//
+// Paste this whole file into Pipeline → Definition: Pipeline script.
+// Swap PLACEHOLDERS first.
+// STEPS: docs/fixes/JENKINS-GSSWEB-SONAR-ARTIFACT-STEPS.txt
+//
+// Do not retarget to net8 / net9. Do not use sonar-maven-plugin.
+
+pipeline {
+    // Set the Node Label
+    // Sample Java job uses any. GSSWeb still needs a Windows node with MSBuild.
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    environment {
+        // --- PLACEHOLDERS (swap these to match the sample + sibling GSS jobs) ---
+        sonar_secret           = credentials('sonar_api_key')
+        SONAR_KEY              = '1369:GSSWeb'
+        SONAR_PROJECTNAME      = '1369 - GSSWeb'
+        SONAR_BRANCH           = 'master'
+        //SONAR_BRANCH         = "${BRANCH_NAME}"
+        RELEASE                = '1.0.0'
+        SONAR_TOKEN            = "${sonar_secret}"
+        STATUS_NOTIFY          = 'myemail@usps.gov'
+        GIT_URL                = 'https://github.usps.gov/appdev/gss-root.git'
+        GIT_CREDENTIAL_ID      = 'GitHubRead'
+        ARTIFACTORY_CREDENTIAL = 'deploy1369'
+        ARTIFACTORY_REPO       = 'eir-1369-snapshot'
+        COMPONENT_REL          = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
+        SITE_REL               = 'WebV3\\gssweb\\gssweb'
+        ARTIFACT_DIR           = 'artifacts'
+        ARTIFACT_ZIP           = 'gssweb-iis.zip'
+        SONAR_HOST_URL         = 'https://sonar.usps.gov'
+        ARTIFACTORY_URL        = 'https://artifactory.usps.gov'
+        JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL    = "${BUILD_URL}"
+        // -----------------------------------------------------------------------
+    }
+
+    tools {
+        // SonarScanner for .NET still needs a JRE. Copy the exact name
+        // from Sample Jobs / Sonar Scan / Check Sonar New Blocker.
+        // Do NOT add Maven — there is no pom.xml for GSSWeb.
+        jdk 'OpenJDK 21'
+    }
+
+    stages {
+        stage('Initialize') {
+            steps {
+                bat '''
+                    java -version
+                    where msbuild
+                    where SonarScanner.MSBuild
+                    set
+                '''
+            }
+        }
+
+        // Checkout source for single branch pipeline jobs
+        stage('SCM') {
+            steps {
+                git(
+                    url: "${env.GIT_URL}",
+                    branch: "${env.SONAR_BRANCH}",
+                    credentialsId: "${env.GIT_CREDENTIAL_ID}"
+                )
+                bat 'git status -sb && git rev-parse --short HEAD'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                echo 'MSBuild GSSWebComponent (not Maven, not gssweb.sln)'
+                powershell '''
+                    $msbuild = @(
+                        'F:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe'
+                    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+                    if (-not $msbuild) {
+                        throw "MSBuild not found on this agent. Sample Java job can use any node. GSSWeb needs Visual Studio MSBuild. Copy the agent label from a sibling GSS * Build job."
+                    }
+                    Write-Host "Using MSBuild: $msbuild"
+
+                    $csproj = Join-Path $env:WORKSPACE $env:COMPONENT_REL
+                    if (-not (Test-Path $csproj)) {
+                        $csproj = Get-ChildItem -Path (Join-Path $env:WORKSPACE "Shared Components") -Filter "GSSWebComponent.csproj" -Recurse -ErrorAction SilentlyContinue |
+                            Where-Object { $_.FullName -notmatch 'Crystal Reports Backup Files' } |
+                            Select-Object -First 1 -ExpandProperty FullName
+                    }
+                    if (-not $csproj -or ($csproj -match 'Crystal Reports Backup Files')) {
+                        throw "GSSWebComponent.csproj not found. GIT_URL must be gss-root (WebV3\\gssweb). Do not point this job at gss-utilities / DevOpsTool."
+                    }
+
+                    Write-Host "Building $csproj"
+                    & $msbuild $csproj /p:Configuration=Release /t:Build /v:m
+                    if ($LASTEXITCODE -ne 0) { throw "GSSWebComponent msbuild failed: $LASTEXITCODE" }
+
+                    $dll = @(
+                        (Join-Path (Split-Path $csproj) "bin\\Release\\GSSWebComponent.dll"),
+                        (Join-Path (Split-Path $csproj) "bin\\Release\\net48\\GSSWebComponent.dll")
+                    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+                    if (-not $dll) { throw "GSSWebComponent.dll not found after build" }
+
+                    $site = Join-Path $env:WORKSPACE $env:SITE_REL
+                    $bin  = Join-Path $site "Bin"
+                    if (-not (Test-Path $site)) { throw "Website folder missing: $site" }
+                    if (-not (Test-Path $bin)) { New-Item -ItemType Directory -Path $bin | Out-Null }
+                    Copy-Item $dll (Join-Path $bin "GSSWebComponent.dll") -Force
+                    Write-Host "Copied $dll -> $bin\\GSSWebComponent.dll"
+                    Write-Host "Skipping gssweb.sln FolderProfile and aspnet_compiler"
+
+                    $dllCheck = Join-Path $site "Bin\\GSSWebComponent.dll"
+                    if (-not (Test-Path $dllCheck)) {
+                        throw "Site Bin\\GSSWebComponent.dll missing. Build did not copy the DLL."
+                    }
+
+                    $outDir = Join-Path $env:WORKSPACE $env:ARTIFACT_DIR
+                    New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+                    $stageDir = Join-Path $outDir "site"
+                    if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+                    New-Item -ItemType Directory -Path $stageDir | Out-Null
+
+                    Get-ChildItem $site -Force |
+                        Where-Object { $_.Name -notin @('.git','packages') -and $_.Extension -notin @('.sln','.resx') } |
+                        Copy-Item -Destination $stageDir -Recurse -Force
+
+                    $zip = Join-Path $outDir $env:ARTIFACT_ZIP
+                    if (Test-Path $zip) { Remove-Item $zip -Force }
+                    Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $zip -Force
+                    $item = Get-Item $zip
+                    Write-Host "Artifact: $($item.FullName)  size=$($item.Length)"
+                    if ($item.Length -le 0) { throw "Artifact zip is empty" }
+
+                    $commit = (git -C $env:WORKSPACE rev-parse HEAD).Trim()
+                    $manifest = Join-Path $outDir "build-manifest.json"
+                    @"
+{
+  "application": "GSSWeb",
+  "job": "Check Sonar New Blocker GSSWeb",
+  "folder": "app/1369/Build",
+  "type": "iis-zip",
+  "artifact": "$($env:ARTIFACT_ZIP)",
+  "buildNumber": "$($env:BUILD_NUMBER)",
+  "gitCommit": "$commit",
+  "sonarKey": "$($env:SONAR_KEY)",
+  "release": "$($env:RELEASE)"
+}
+"@ | Set-Content -Path $manifest -Encoding UTF8
+                    Write-Host "Manifest: $manifest"
+                '''
+            }
+        }
+
+        // Run SonarScanner for .NET on a branch (same when as the Maven sample)
+        stage('SonarQube Scan Branch') {
+            when {
+                allOf {
+                    // Activate step if it isn't a pull request
+                    expression { !(env.GIT_BRANCH =~ /PR-/) }
+                }
+            }
+            steps {
+                echo 'SonarScanner for .NET (begin → MSBuild Rebuild → end). Not sonar-maven-plugin.'
+                powershell '''
+                    $msbuild = @(
+                        'F:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe'
+                    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+                    if (-not $msbuild) { throw "MSBuild not found for Sonar rebuild" }
+
+                    $scanner = (Get-Command "SonarScanner.MSBuild.exe" -ErrorAction SilentlyContinue).Source
+                    if (-not $scanner) {
+                        $scanner = @(
+                            "C:\\Program Files\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
+                            "C:\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
+                            "C:\\Tools\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe"
+                        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+                    }
+                    if (-not $scanner) {
+                        throw "SonarScanner.MSBuild.exe not found. Install SonarScanner for .NET on this Windows agent. GSSWeb cannot use org.sonarsource.scanner.maven:sonar-maven-plugin."
+                    }
+
+                    $csproj = Join-Path $env:WORKSPACE $env:COMPONENT_REL
+                    if (-not (Test-Path $csproj)) {
+                        $csproj = Get-ChildItem -Path (Join-Path $env:WORKSPACE "Shared Components") -Filter "GSSWebComponent.csproj" -Recurse -ErrorAction SilentlyContinue |
+                            Where-Object { $_.FullName -notmatch "Crystal Reports Backup Files" } |
+                            Select-Object -First 1 -ExpandProperty FullName
+                    }
+                    if (-not $csproj) { throw "GSSWebComponent.csproj not found for Sonar" }
+
+                    Write-Host "Scanner: $scanner"
+                    Write-Host "MSBuild: $msbuild"
+                    Write-Host "Project: $csproj"
+                    Write-Host "Sonar host: $($env:SONAR_HOST_URL)  key: $($env:SONAR_KEY)"
+
+                    $exclusions = "**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
+                    & $scanner begin `
+                        "/k:$($env:SONAR_KEY)" `
+                        "/n:$($env:SONAR_PROJECTNAME)" `
+                        "/v:$($env:RELEASE)" `
+                        "/d:sonar.host.url=$($env:SONAR_HOST_URL)" `
+                        "/d:sonar.token=$($env:SONAR_TOKEN)" `
+                        "/d:sonar.branch.name=$($env:SONAR_BRANCH)" `
+                        "/d:sonar.exclusions=$exclusions"
+                    if ($LASTEXITCODE -ne 0) { throw "SonarScanner begin failed: $LASTEXITCODE" }
+
+                    & $msbuild $csproj /t:Rebuild /p:Configuration=Release /v:m
+                    if ($LASTEXITCODE -ne 0) { throw "MSBuild Rebuild for Sonar failed: $LASTEXITCODE" }
+
+                    & $scanner end "/d:sonar.token=$($env:SONAR_TOKEN)"
+                    if ($LASTEXITCODE -ne 0) { throw "SonarScanner end failed: $LASTEXITCODE" }
+                '''
+            }
+        }
+
+        // Run SonarScanner for .NET on a pull request
+        stage('SonarQube Scan PR') {
+            when {
+                // Activate step if it is a pull request
+                changeRequest()
+            }
+            steps {
+                echo 'SonarScanner for .NET pull request (begin → MSBuild Rebuild → end)'
+                powershell '''
+                    $msbuild = @(
+                        'F:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe',
+                        'C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe'
+                    ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+                    if (-not $msbuild) { throw "MSBuild not found for Sonar PR rebuild" }
+
+                    $scanner = (Get-Command "SonarScanner.MSBuild.exe" -ErrorAction SilentlyContinue).Source
+                    if (-not $scanner) {
+                        $scanner = @(
+                            "C:\\Program Files\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
+                            "C:\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
+                            "C:\\Tools\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe"
+                        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+                    }
+                    if (-not $scanner) {
+                        throw "SonarScanner.MSBuild.exe not found for PR scan"
+                    }
+
+                    $csproj = Join-Path $env:WORKSPACE $env:COMPONENT_REL
+                    if (-not (Test-Path $csproj)) {
+                        $csproj = Get-ChildItem -Path (Join-Path $env:WORKSPACE "Shared Components") -Filter "GSSWebComponent.csproj" -Recurse -ErrorAction SilentlyContinue |
+                            Where-Object { $_.FullName -notmatch "Crystal Reports Backup Files" } |
+                            Select-Object -First 1 -ExpandProperty FullName
+                    }
+                    if (-not $csproj) { throw "GSSWebComponent.csproj not found for Sonar PR" }
+
+                    $exclusions = "**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
+                    & $scanner begin `
+                        "/k:$($env:SONAR_KEY)" `
+                        "/n:$($env:SONAR_PROJECTNAME)" `
+                        "/v:$($env:RELEASE)" `
+                        "/d:sonar.host.url=$($env:SONAR_HOST_URL)" `
+                        "/d:sonar.token=$($env:SONAR_TOKEN)" `
+                        "/d:sonar.pullrequest.key=$($env:CHANGE_ID)" `
+                        "/d:sonar.pullrequest.base=$($env:CHANGE_TARGET)" `
+                        "/d:sonar.pullrequest.branch=$($env:CHANGE_BRANCH)" `
+                        "/d:sonar.exclusions=$exclusions"
+                    if ($LASTEXITCODE -ne 0) { throw "SonarScanner PR begin failed: $LASTEXITCODE" }
+
+                    & $msbuild $csproj /t:Rebuild /p:Configuration=Release /v:m
+                    if ($LASTEXITCODE -ne 0) { throw "MSBuild Rebuild for Sonar PR failed: $LASTEXITCODE" }
+
+                    & $scanner end "/d:sonar.token=$($env:SONAR_TOKEN)"
+                    if ($LASTEXITCODE -ne 0) { throw "SonarScanner PR end failed: $LASTEXITCODE" }
+                '''
+            }
+        }
+
+        // Artifactory upload and Security Gate check
+        stage('Upload Artifacts to Artifactory') {
+            steps {
+                archiveArtifacts artifacts: 'artifacts/*', fingerprint: true, allowEmptyArchive: false
+                // Swap 'deploy1369' to the real 1369 Artifactory credential id
+                // (sample Java job uses 'deploy9999').
+                withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                    bat '''
+                        jf config add artifactory --overwrite --url=%ARTIFACTORY_URL% --user=%ART_USER% --password=%ART_PASS%
+                        jf rt ping --server-id=artifactory
+                        jf rt upload "artifacts\\%ARTIFACT_ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                        jf rt build-publish
+                        security_gate
+                    '''
+                }
+            }
+        }
+
+        // Publish unit test and code coverage results to job
+        stage('Publish test results') {
+            steps {
+                echo 'GSSWeb is classic ASP.NET Web Forms. There is no Maven surefire or jacoco.'
+                echo 'Sample JPetstore published target/surefire-reports and jacoco exec files.'
+                echo 'If VSTest TRX reports are added later, publish them here. Do not fail this job for missing Java reports.'
+            }
+        }
+
+        // Add your project's deployment stage, if the Quality Gate stage finds zero new blockers
+        stage('Deploy') {
+            steps {
+                bat '''
+                    echo ##############################################################
+                    echo # Deployment steps...
+                    echo # Sample job leaves this as echo only.
+                    echo # Do not copy to IIS or call Ansible from this Sonar job.
+                    echo # Use a Deploy job after security_gate is green.
+                    echo ##############################################################
+                '''
+            }
+        }
+    }
+
+    // kicks off after the stages
+    post {
+        always {
+            echo "Pipeline finished with status: ${currentBuild.currentResult}"
+        }
+        success {
+            echo 'The Pipeline has run successfully.'
+            echo "Jenkins artifact: ${env.ARTIFACT_DIR}\\${env.ARTIFACT_ZIP}"
+            echo "Sonar: ${env.SONAR_HOST_URL}  project ${env.SONAR_KEY}"
+            //mail to: "${STATUS_NOTIFY}", cc: "", bcc: "", subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Sonar metric has passed and the pipeline completed.", charset: 'UTF-8', mimeType: 'text/html';
+        }
+        failure {
+            echo 'The Pipeline has failed, sending email notification.'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: 'Sonar metric has failed and stopped the pipeline.', charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}

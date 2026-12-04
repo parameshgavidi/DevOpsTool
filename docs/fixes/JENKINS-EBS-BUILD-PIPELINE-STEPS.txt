@@ -331,14 +331,20 @@ PART 9 — WHAT TO DO NEXT (NOT THIS JOB)
 ================================================================================
 Still in EBS, but other jobs / folders:
 
-  1. Existing SonarQube job for 1369 - GSS
-     (banner: SonarQube 2026.5, JDK 21). Scan the same commit.
+  1. Combined Build + Sonar + Artifactory (same Jenkins screens
+     as Sample Jobs / Sonar Scan / Check Sonar New Blocker,
+     .NET instead of Maven):
+       docs/fixes/JENKINS-GSSWEB-SONAR-ARTIFACT-STEPS.txt
+       Paste file: jenkins/Jenkinsfile.gss-web-sonar
+     That is a NEW job. Do not paste Sonar into GSS Web Build.
 
-  2. Security Gate  (must pass).
+  2. Security Gate  (must pass). The Sonar notepad runs
+     security_gate after jf rt upload, same as the sample.
 
   3. Artifactory / JFrog upload + Release Bundle
      Prefer the EBS plugin step the sibling Build jobs use.
      Jenkins archive (PART 6) is the backup copy.
+     The Sonar notepad also uploads gssweb-iis.zip.
 
   4. Ansible Connection Test
      docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
@@ -466,6 +472,11 @@ RELATED FILES
 ================================================================================
   jenkins/Jenkinsfile.gss-web-build
       Paste into the new Pipeline job (this notepad)
+
+  docs/fixes/JENKINS-GSSWEB-SONAR-ARTIFACT-STEPS.txt
+  jenkins/Jenkinsfile.gss-web-sonar
+      Next notepad: same screens as Check Sonar New Blocker,
+      MSBuild + Sonar + Artifactory zip. Separate job.
 
   docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
       Credential test before any deploy
