@@ -1,0 +1,283 @@
+================================================================================
+GSSWEB EBS PIPELINE — TEAM .NET SCRIPT, SWAPPED FOR OUR REPO
+File: docs/fixes/JENKINS-GSSWEB-TEAM-DOTNET-SCRIPT.txt
+
+Paste-ready notepad. Use this on EBS Jenkins (not localhost).
+
+Job you already created:
+
+  Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
+  Full name: app/1369/Build/GSSWeb Build Pipeline
+
+Same shape as the team script they sent (9999 - CSharp / ecm-CAPTIVA):
+  agent any
+  sonar_api_key + OpenJDK 21
+  MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+  SCM git + GitHubRead
+  Sonar scan branch  (begin → MSBuild → end)
+  Artifactory zip + jf rt upload + jf rt build-publish
+  Security Gate Check
+  Publish test results
+  post success / failure mail
+
+Swapped for OUR repo (gss-root / GSSWeb). Do not paste the team
+CAPTIVA values.
+================================================================================
+
+
+TEAM FILE → OUR FILE
+--------------------
+  Git URL           ecm-CAPTIVA.git          → github.usps.gov/appdev/gss-root.git
+  Branch            master                   → GSSv9.3S2
+  SONAR_KEY         9999:csharp              → 1369:GSSWeb
+  SONAR_PROJECTNAME 9999 - CSharp            → 1369 - GSSWeb
+  csproj            USPSGABCustom.csproj     → GSSWebComponent.csproj
+  zip               SMSWrapper_%RELEASE%.zip → gssweb-iis.zip
+  Artifactory       eir-9999-snapshot        → eir-1369-snapshot
+  credentials       deploy9999               → deploy1369
+  STATUS_NOTIFY     myemail@usps.gov         → devi.s.lam@usps.gov
+
+  Copied as-is from the team file:
+    credentials('sonar_api_key')
+    GitHubRead
+    jdk 'OpenJDK 21'
+    MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+    sonar.host.url=https://sonar.usps.gov
+    jf config ... https://artifactory.usps.gov
+    security_gate
+    not { changeRequest() }
+
+  Not copied (wrong for GSSWeb):
+    build-wrapper-win-x86-64.exe   (C/C++ wrapper; GSSWeb is C# / Web Forms)
+    /t:restore on a website .sln
+    Maven / pom.xml / java -version Initialize
+    IIS copy / Ansible
+
+
+HOW TO PASTE (2 minutes)
+------------------------
+1. Open this file in Notepad.
+2. Select from  START PASTE  to  END PASTE  (the pipeline { } only).
+3. Jenkins → GSSWeb Build Pipeline → Configure → Pipeline.
+4. Definition: Pipeline script.
+5. Replace the whole Script box.
+6. Use Groovy Sandbox: CHECKED.
+7. Save.
+8. Build Now.
+9. Open the NEW build (not #1/#2) → Console Output.
+
+If Artifactory says bad credentials, change only:
+  credentialsId: 'deploy1369'
+to the id your 1369 folder / sibling GSS job uses. Leave everything else.
+
+
+================================================================================
+START PASTE
+================================================================================
+pipeline {
+    // Set the Node Label
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    environment {
+        sonar_secret         = credentials('sonar_api_key')
+        SONAR_TOKEN          = "${sonar_secret}"
+        SONAR_KEY            = '1369:GSSWeb'
+        SONAR_PROJECTNAME    = '1369 - GSSWeb'
+        // gss-root has no master. Local clone is on GSSv9.3S2.
+        SONAR_BRANCH         = 'GSSv9.3S2'
+        //SONAR_BRANCH       = "${BRANCH_NAME}"
+        RELEASE              = '1.0.0'
+        STATUS_NOTIFY        = 'devi.s.lam@usps.gov'
+        GIT_URL              = 'https://github.usps.gov/appdev/gss-root.git'
+        JFROG_CLI_BUILD_NAME = "${JOB_NAME}".replace('/', ' :: ')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL  = "${BUILD_URL}"
+        MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+        COMPONENT_REL        = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
+        SITE_REL             = 'WebV3\\gssweb\\gssweb'
+        ARTIFACT_ZIP         = 'gssweb-iis.zip'
+        ARTIFACTORY_REPO     = 'eir-1369-snapshot'
+    }
+
+    tools {
+        jdk 'OpenJDK 21'
+    }
+
+    stages {
+        // Checkout source for single branch pipeline jobs
+        stage('SCM') {
+            steps {
+                git(url: "${GIT_URL}", branch: "${SONAR_BRANCH}", credentialsId: 'GitHubRead')
+            }
+        }
+
+        stage('Sonar scan branch') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                bat '''
+                    if not defined MSBUILD if exist "C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe" set "MSBUILD=C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe"
+                    if not defined MSBUILD if exist "C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe" set "MSBUILD=C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe"
+                    if not defined MSBUILD if exist "F:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe" set "MSBUILD=F:\\Program Files\\Microsoft Visual Studio\\18\\Professional\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe"
+                    if not defined MSBUILD (
+                      echo ERROR: MSBUILD is not set and Visual Studio MSBuild.exe was not found
+                      exit /b 1
+                    )
+                    echo Using MSBUILD=%MSBUILD%
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
+
+                    "%MSBUILD%" "%COMPONENT_REL%" /t:Rebuild /p:Configuration=Release /v:m
+                    if errorlevel 1 exit /b 1
+
+                    if exist "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" (
+                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" "WebV3\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll"
+                    ) else if exist "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" (
+                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" "WebV3\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll"
+                    ) else (
+                      echo ERROR: GSSWebComponent.dll not found after MSBuild
+                      exit /b 1
+                    )
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                '''
+            }
+        }
+
+        // Zip website folder and upload to Artifactory
+        stage('Artifactory') {
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            if not exist "WebV3\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll" (
+                              echo ERROR: site Bin\\GSSWebComponent.dll missing — Sonar/MSBuild stage did not copy it
+                              exit /b 1
+                            )
+
+                            if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
+                            7za a "%ARTIFACT_ZIP%" "WebV3\\gssweb\\gssweb\\*" -xr!.git -xr!packages
+                            if errorlevel 1 (
+                              powershell -NoProfile -Command "Compress-Archive -Path 'WebV3\\gssweb\\gssweb\\*' -DestinationPath $env:ARTIFACT_ZIP -Force"
+                            )
+                            if not exist "%ARTIFACT_ZIP%" (
+                              echo ERROR: %ARTIFACT_ZIP% was not created
+                              exit /b 1
+                            )
+
+                            jf --version
+                            jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                            jf rt ping --server-id=artifactory
+                            jf rt upload "%ARTIFACT_ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                            jf rt build-publish
+                        '''
+                    }
+                }
+            }
+        }
+
+        // Security Gate check on branches
+        stage('Security Gate Check') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            security_gate
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Publish test results') {
+            steps {
+                script {
+                    if (fileExists('TestResults/coverage.opencover.xml')) {
+                        recordCoverage(tools: [[parser: 'OPENCOVER', pattern: 'TestResults\\coverage.opencover.xml']])
+                    } else {
+                        echo 'GSSWeb Web Forms has no OpenCover file. Skipping recordCoverage.'
+                    }
+                }
+            }
+        }
+    }
+
+    // kicks off after the stages
+    post {
+        always {
+            archiveArtifacts artifacts: '*.zip, artifacts/*', fingerprint: true, allowEmptyArchive: true
+        }
+        success {
+            echo 'The Pipeline has run successfully.'
+            //mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has passed and the pipeline completed.", charset: 'UTF-8', mimeType: 'text/html'
+        }
+        failure {
+            echo 'The Pipeline has failed, sending email notification.'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has failed and stopped the pipeline. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================
+
+
+WHAT GREEN LOOKS LIKE
+---------------------
+  SCM                    clone gss-root branch GSSv9.3S2
+  Sonar scan branch      SonarScanner.MSBuild begin / MSBuild / end
+  Artifactory            gssweb-iis.zip uploaded
+  Security Gate Check    security_gate
+  Publish test results   skip if no OpenCover (OK)
+
+Console should not mention ecm-CAPTIVA, SMSWrapper, or pom.xml.
+
+
+IF A STAGE FAILS
+----------------
+SCM / couldn't find revision
+  SONAR_BRANCH is still master. Must be GSSv9.3S2 (or main).
+
+Authentication failed
+  GitHubRead cannot read gss-root. Copy Credentials id from
+  GSS DispatchService Build.
+
+MSBUILD not found
+  Agent has no Visual Studio. Copy the Windows label from a
+  sibling GSS * Build job (do not use a Linux Java node).
+
+SonarScanner.MSBuild.exe
+  The Jenkins tool name must be exactly:
+    SonarScanner for .NET Framework Default
+  Same as the team C# job.
+
+credentialsId deploy1369
+  Swap to the real 1369 Artifactory id. Team used deploy9999
+  because they are EIR 9999.
+
+security_gate / new blockers
+  Same as the team job. Fix findings in https://sonar.usps.gov
+  project 1369:GSSWeb.
+
+
+RELATED
+-------
+  jenkins/Jenkinsfile.gss-web-sonar
+      Same script (this notepad is the paste copy)
+
+  docs/fixes/JENKINS-GSSWEB-SONAR-ARTIFACT-STEPS.txt
+      Earlier click-through. This notepad is the one to paste now.
+
+
+================================================================================
+END
+================================================================================
