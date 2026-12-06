@@ -19,8 +19,9 @@ New job name (this notepad):
   Check Sonar New Blocker GSSWeb
   Full name:  app/1369/Build/Check Sonar New Blocker GSSWeb
 
-Paste file for the Pipeline script:
+PASTE THIS NOW (team .NET script, swapped for gss-root):
 
+  docs/fixes/JENKINS-GSSWEB-TEAM-DOTNET-SCRIPT.txt
   jenkins/Jenkinsfile.gss-web-sonar
 
 This is NOT:
@@ -34,9 +35,40 @@ This is NOT:
 ================================================================================
 
 
+TEAM C# SAMPLE (left) vs GSSWEB SCRIPT (right)
+----------------------------------------------
+The team file is EBS .NET (9999 - CSharp / ecm-CAPTIVA).
+Copy HOW they call Sonar. Do not copy their Git URL or Sonar key.
+
+Copy onto the RIGHT (GSSWeb) script:
+
+  MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+
+  git (url: "${GIT_URL}", branch: "${SONAR_BRANCH}", credentialsId: 'GitHubRead')
+
+Do NOT copy from the left:
+
+  SONAR_PROJECTNAME = '9999 - CSharp'
+  SONAR_BRANCH      = 'master'
+  git url ecm-CAPTIVA.git
+  RELEASE           = '3.17'
+
+Keep on the right:
+
+  SONAR_KEY         = '1369:GSSWeb'
+  SONAR_PROJECTNAME = '1369 - GSSWeb'
+  SONAR_BRANCH      = 'GSSv9.3S2'     (gss-root has no master)
+  GIT_URL           = 'https://github.usps.gov/appdev/gss-root.git'
+  STATUS_NOTIFY     = your email
+
+Do not add the Java Initialize stage (java -version / where msbuild).
+
+
 MAIN POINTS (read this first)
 -----------------------------
 1. Copy the SAMPLE JOB'S JENKINS SCREENS, not its Maven script.
+   For the .NET scanner line, copy the TEAM C# sample (left),
+   not the Java JPetstore Maven plugin.
    General: Discard old builds, Log Rotation, 365 days, max 5.
    Triggers: all off for the first run.
    Pipeline: Definition = Pipeline script. Groovy Sandbox ON.
@@ -124,7 +156,8 @@ PLACEHOLDERS — swap before Save
   SAMPLE_JOB               = Sample Jobs / Sonar Scan / Check Sonar New Blocker
   GIT_URL                  = https://github.usps.gov/appdev/gss-root.git
                              (GSS source. NOT gss-utilities. NOT DevOpsTool.)
-  SONAR_BRANCH             = master
+  SONAR_BRANCH             = GSSv9.3S2
+                             (gss-root has no master)
   GIT_CREDENTIAL_ID        = GitHubRead
   SONAR_CREDENTIAL_ID      = sonar_api_key
   SONAR_KEY                = 1369:GSSWeb
@@ -519,10 +552,13 @@ MSBuild not found
   Copy the sibling GSS * Build label from PART 2.
 
 SonarScanner.MSBuild.exe not found
-  The sample uses sonar-maven-plugin (Java).
-  GSSWeb needs SonarScanner for .NET on the Windows agent.
-  Ask the Jenkins team to install it, or copy the path from
-  another 1369 .NET Sonar job. Do not add Maven to this job.
+  Add the team C# line in environment {}:
+    MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+  Do not use sonar-maven-plugin. Do not rely on PATH `where`.
+
+Couldn't find any revision to build / SCM failed ~56s
+  SONAR_BRANCH = 'master' is wrong. gss-root has GSSv9.3S2 and main.
+  Set SONAR_BRANCH to a branch that exists (git branch in gss-root).
 
 tools { jdk 'OpenJDK 21' } failed
   Copy the exact JDK tool name from the sample Configure page.
