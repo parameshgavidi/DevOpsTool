@@ -1,12 +1,17 @@
 // EBS job:  Applications / 1369 - GSS / Build / Check Sonar New Blocker GSSWeb
 // Full name: app/1369/Build/Check Sonar New Blocker GSSWeb
 //
-// Same Jenkins screens and stage names as the Java sample:
-//   Sample Jobs / Sonar Scan / Check Sonar New Blocker
+// Team .NET sample (left side in the diff): 9999 - CSharp / ecm-CAPTIVA
+//   MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+//   git (url: ..., branch: "${SONAR_BRANCH}", credentialsId: 'GitHubRead')
+//   tools { jdk 'OpenJDK 21' }
+// GSSWeb keeps that scanner tool and git() shape. Do not copy
+// ecm-CAPTIVA, 9999 - CSharp, or SONAR_BRANCH = 'master'.
+//
 // GSSWeb is classic ASP.NET Web Forms / .NET Framework — not Maven.
 //
 // What this job does:
-//   Initialize → SCM → Build (MSBuild + zip) → SonarQube Scan
+//   SCM → Build (MSBuild + zip) → Sonar scan
 //   → Upload zip to Artifactory + security_gate → test results note
 //   → Deploy is an echo only (same as the sample)
 //
@@ -34,7 +39,8 @@ pipeline {
         sonar_secret           = credentials('sonar_api_key')
         SONAR_KEY              = '1369:GSSWeb'
         SONAR_PROJECTNAME      = '1369 - GSSWeb'
-        SONAR_BRANCH           = 'master'
+        // gss-root has no master. Use the EBS branch (often GSSv9.3S2 or main).
+        SONAR_BRANCH           = 'GSSv9.3S2'
         //SONAR_BRANCH         = "${BRANCH_NAME}"
         RELEASE                = '1.0.0'
         SONAR_TOKEN            = "${sonar_secret}"
@@ -52,6 +58,8 @@ pipeline {
         JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ')
         JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
         JFROG_CLI_BUILD_URL    = "${BUILD_URL}"
+        // Same Jenkins tool the team C# sample uses (not PATH, not Maven).
+        MSBUILD_SCANNER_HOME   = tool 'SonarScanner for .NET Framework Default'
         // -----------------------------------------------------------------------
     }
 
@@ -63,25 +71,10 @@ pipeline {
     }
 
     stages {
-        stage('Initialize') {
-            steps {
-                bat '''
-                    java -version
-                    where msbuild
-                    where SonarScanner.MSBuild
-                    set
-                '''
-            }
-        }
-
         // Checkout source for single branch pipeline jobs
         stage('SCM') {
             steps {
-                git(
-                    url: "${env.GIT_URL}",
-                    branch: "${env.SONAR_BRANCH}",
-                    credentialsId: "${env.GIT_CREDENTIAL_ID}"
-                )
+                git(url: "${GIT_URL}", branch: "${SONAR_BRANCH}", credentialsId: 'GitHubRead')
                 bat 'git status -sb && git rev-parse --short HEAD'
             }
         }
@@ -188,16 +181,20 @@ pipeline {
                     ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
                     if (-not $msbuild) { throw "MSBuild not found for Sonar rebuild" }
 
-                    $scanner = (Get-Command "SonarScanner.MSBuild.exe" -ErrorAction SilentlyContinue).Source
+                    $scannerHome = $env:MSBUILD_SCANNER_HOME
+                    if (-not $scannerHome) {
+                        throw "MSBUILD_SCANNER_HOME is empty. Add: MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'"
+                    }
+                    $scanner = @(
+                        (Join-Path $scannerHome "SonarScanner.MSBuild.exe"),
+                        (Join-Path $scannerHome "SonarQube.Scanner.MSBuild.exe")
+                    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
                     if (-not $scanner) {
-                        $scanner = @(
-                            "C:\\Program Files\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
-                            "C:\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
-                            "C:\\Tools\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe"
-                        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+                        $hit = Get-ChildItem -Path $scannerHome -Filter "SonarScanner.MSBuild.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+                        if ($hit) { $scanner = $hit.FullName }
                     }
                     if (-not $scanner) {
-                        throw "SonarScanner.MSBuild.exe not found. Install SonarScanner for .NET on this Windows agent. GSSWeb cannot use org.sonarsource.scanner.maven:sonar-maven-plugin."
+                        throw "SonarScanner.MSBuild.exe not found under MSBUILD_SCANNER_HOME=$scannerHome"
                     }
 
                     $csproj = Join-Path $env:WORKSPACE $env:COMPONENT_REL
@@ -249,16 +246,20 @@ pipeline {
                     ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
                     if (-not $msbuild) { throw "MSBuild not found for Sonar PR rebuild" }
 
-                    $scanner = (Get-Command "SonarScanner.MSBuild.exe" -ErrorAction SilentlyContinue).Source
+                    $scannerHome = $env:MSBUILD_SCANNER_HOME
+                    if (-not $scannerHome) {
+                        throw "MSBUILD_SCANNER_HOME is empty. Add: MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'"
+                    }
+                    $scanner = @(
+                        (Join-Path $scannerHome "SonarScanner.MSBuild.exe"),
+                        (Join-Path $scannerHome "SonarQube.Scanner.MSBuild.exe")
+                    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
                     if (-not $scanner) {
-                        $scanner = @(
-                            "C:\\Program Files\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
-                            "C:\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe",
-                            "C:\\Tools\\sonar-scanner-msbuild\\SonarScanner.MSBuild.exe"
-                        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+                        $hit = Get-ChildItem -Path $scannerHome -Filter "SonarScanner.MSBuild.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+                        if ($hit) { $scanner = $hit.FullName }
                     }
                     if (-not $scanner) {
-                        throw "SonarScanner.MSBuild.exe not found for PR scan"
+                        throw "SonarScanner.MSBuild.exe not found under MSBUILD_SCANNER_HOME=$scannerHome"
                     }
 
                     $csproj = Join-Path $env:WORKSPACE $env:COMPONENT_REL
