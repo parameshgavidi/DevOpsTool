@@ -5,7 +5,7 @@
 //   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
 //   Configure → Pipeline → Definition: Pipeline script
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-NO-CRYSTAL.txt
+// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-WORKING.txt
 //
 // Do NOT copy from the team file:
 //   ecm-CAPTIVA.git, 9999:csharp, master, deploy9999, SMSWrapper, USPSGABCustom.csproj
@@ -64,43 +64,23 @@ pipeline {
             }
             steps {
                 bat '''
+                    @echo off
                     echo Searching for MSBuild on this agent
                     if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" (
                       for /f "usebackq delims=" %%M in (`"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%M"
                     )
-                    for %%D in (C D E F) do (
-                      for %%V in (2022 2019 2017 18) do (
-                        for %%E in (Professional Enterprise Community BuildTools) do (
-                          if not defined MSBUILD if exist "%%D:\\Program Files\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe" set "MSBUILD=%%D:\\Program Files\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe"
-                          if not defined MSBUILD if exist "%%D:\\Program Files\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%%D:\\Program Files\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\MSBuild.exe"
-                          if not defined MSBUILD if exist "%%D:\\Program Files (x86)\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe" set "MSBUILD=%%D:\\Program Files (x86)\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\amd64\\MSBuild.exe"
-                          if not defined MSBUILD if exist "%%D:\\Program Files (x86)\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%%D:\\Program Files (x86)\\Microsoft Visual Studio\\%%V\\%%E\\MSBuild\\Current\\Bin\\MSBuild.exe"
-                        )
-                      )
-                    )
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe"
                     if not defined MSBUILD if exist "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe" set "MSBUILD=C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe"
                     if not defined MSBUILD (
                       echo ERROR: MSBUILD is not set and Visual Studio MSBuild.exe was not found
-                      echo Agent has no VS 2022/2019/18 Professional/Enterprise/BuildTools on C D E F
-                      echo Copy Restrict where this project can be run from a sibling 1369 .NET Build job
-                      dir /b "C:\\Program Files\\Microsoft Visual Studio" 2>nul
-                      dir /b "C:\\Program Files (x86)\\Microsoft Visual Studio" 2>nul
-                      dir /b "D:\\Program Files\\Microsoft Visual Studio" 2>nul
-                      dir /b "F:\\Program Files\\Microsoft Visual Studio" 2>nul
                       exit /b 1
                     )
                     echo Using MSBUILD=%MSBUILD%
-                    echo Using PROJECT_REL=%PROJECT_REL%
-                    echo Using SITE_REL=%SITE_REL%
-                    echo Using COMPONENT_REL=%COMPONENT_REL%
 
                     set "CSPROJ=%COMPONENT_REL%"
                     if not exist "%CSPROJ%" if exist "Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj" set "CSPROJ=Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj"
                     if not exist "%CSPROJ%" (
-                      echo Searching workspace for GSSWebComponent.csproj
-                      dir /s /b GSSWebComponent.csproj
                       for /f "delims=" %%P in ('dir /s /b GSSWebComponent.csproj 2^>nul') do (
-                        echo Candidate %%P
                         echo %%P | find /i "Crystal Reports Backup Files" >nul
                         if errorlevel 1 if not defined CSPROJ_FOUND (
                           set "CSPROJ=%%P"
@@ -110,8 +90,7 @@ pipeline {
                     )
                     if not exist "%CSPROJ%" (
                       echo ERROR: GSSWebComponent.csproj not found in workspace
-                      dir /b
-                      dir /b "Shared Components" 2>nul
+                      dir /s /b GSSWebComponent.csproj
                       exit /b 1
                     )
                     echo Using CSPROJ=%CSPROJ%
@@ -125,13 +104,38 @@ pipeline {
                     )
                     echo Using SITE=%SITE%
                     if not exist "%SITE%\\Bin" mkdir "%SITE%\\Bin"
-                    if exist "WebV3\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV3\\gssweb\\PrecompiledWeb"
-                    if exist "WebV4\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV4\\gssweb\\PrecompiledWeb"
+                    dir /b "%SITE%\\Bin\\*.dll"
 
-                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports2/**,**/*.rptproj,**/*.vdproj"
+                    echo Staging HintPath DLLs from site Bin so CS0006 does not fire
+                    call :stage "GSSReports.dll" "Shared Components\\GSSReports\\bin\\Release"
+                    call :stage "GSSReports2.dll" "Shared Components\\GSSReports2\\bin\\Release"
+                    call :stage "GSSReports3.dll" "Shared Components\\GSSReports3\\bin\\Release"
+                    call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
+                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\bin\\Release"
+                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\PackageDataValidatorAndLoader\\bin\\Release"
+                    call :stage "Processing Logic.dll" "Shared Components\\Processing Logic\\bin\\Release"
+                    call :stage "TlcDdpDataProcessing.dll" "Shared Components\\TlcDdpDataProcessing\\bin\\Release"
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\bin\\Release"
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\WebComponentDBAccess\\bin\\Release"
 
-                    echo Building %CSPROJ% without project references (skip GSSReports2 CrystalDecisions)
-                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /v:m
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports*/**,**/*.rptproj,**/*.vdproj"
+
+                    echo Building non-Crystal shared components first
+                    call :buildone WebComponentDBAccess.csproj
+                    call :buildone TlcDdpDataProcessing.csproj
+                    call :buildone PackageDataValidatorAndLoader.csproj
+                    call :buildone "Processing Logic.csproj"
+                    call :buildone "Image Label Formats.csproj"
+
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\bin\\Release"
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\WebComponentDBAccess\\bin\\Release"
+                    call :stage "TlcDdpDataProcessing.dll" "Shared Components\\TlcDdpDataProcessing\\bin\\Release"
+                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\PackageDataValidatorAndLoader\\bin\\Release"
+                    call :stage "Processing Logic.dll" "Shared Components\\Processing Logic\\bin\\Release"
+                    call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
+
+                    echo Building %CSPROJ% with site Bin as ReferencePath
+                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
                     if errorlevel 1 exit /b 1
 
                     if exist "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" (
@@ -140,14 +144,38 @@ pipeline {
                       copy /Y "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" "%SITE%\\Bin\\GSSWebComponent.dll"
                     ) else (
                       echo ERROR: GSSWebComponent.dll not found after MSBuild under %CSPROJ_DIR%
-                      dir /s /b "%CSPROJ_DIR%GSSWebComponent.dll"
                       exit /b 1
                     )
-
-                    echo Skipping gssweb.sln FolderProfile on EBS. Agent BuildTools has no CrystalDecisions.
-                    echo Zip the website folder instead of compiling GSSReports2.
+                    echo Copied GSSWebComponent.dll into site Bin
+                    echo Skipping gssweb.sln FolderProfile. No CrystalDecisions on this agent.
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                    goto :eof
+
+                    :stage
+                    if not exist "%~2" mkdir "%~2"
+                    if exist "%SITE%\\Bin\\%~1" (
+                      copy /Y "%SITE%\\Bin\\%~1" "%~2\\%~1" >nul
+                      echo Staged %~1 from site Bin
+                      goto :eof
+                    )
+                    for /f "delims=" %%F in ('dir /s /b "%~1" 2^>nul') do (
+                      copy /Y "%%F" "%~2\\%~1" >nul
+                      echo Staged %~1 from %%F
+                      goto :eof
+                    )
+                    echo WARN did not find %~1
+                    goto :eof
+
+                    :buildone
+                    for /f "delims=" %%P in ('dir /s /b "%~1" 2^>nul') do (
+                      echo %%P | find /i "Crystal Reports Backup Files" >nul
+                      if errorlevel 1 (
+                        echo Building %%P
+                        "%MSBUILD%" "%%P" /t:Build /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
+                      )
+                    )
+                    goto :eof
                 '''
             }
         }
