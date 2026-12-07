@@ -5,7 +5,7 @@
 //   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
 //   Configure → Pipeline → Definition: Pipeline script
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-TEAM-DOTNET-SCRIPT.txt
+// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-NO-CRYSTAL.txt
 //
 // Do NOT copy from the team file:
 //   ecm-CAPTIVA.git, 9999:csharp, master, deploy9999, SMSWrapper, USPSGABCustom.csproj
@@ -117,21 +117,6 @@ pipeline {
                     echo Using CSPROJ=%CSPROJ%
                     for %%I in ("%CSPROJ%") do set "CSPROJ_DIR=%%~dpI"
 
-                    set "SLN=%PROJECT_REL%"
-                    if not exist "%SLN%" if exist "WebV4\\gssweb\\gssweb.sln" set "SLN=WebV4\\gssweb\\gssweb.sln"
-                    if not exist "%SLN%" (
-                      for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do if not defined SLN_FOUND (
-                        set "SLN=%%P"
-                        set "SLN_FOUND=1"
-                      )
-                    )
-                    if not exist "%SLN%" (
-                      echo ERROR: gssweb.sln not found
-                      dir /s /b *.sln
-                      exit /b 1
-                    )
-                    echo Using SLN=%SLN%
-
                     set "SITE=%SITE_REL%"
                     if not exist "%SITE%" if exist "WebV4\\gssweb\\gssweb" set "SITE=WebV4\\gssweb\\gssweb"
                     if not exist "%SITE%" (
@@ -143,9 +128,10 @@ pipeline {
                     if exist "WebV3\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV3\\gssweb\\PrecompiledWeb"
                     if exist "WebV4\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV4\\gssweb\\PrecompiledWeb"
 
-                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports2/**,**/*.rptproj,**/*.vdproj"
 
-                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /v:m
+                    echo Building %CSPROJ% without project references (skip GSSReports2 CrystalDecisions)
+                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /v:m
                     if errorlevel 1 exit /b 1
 
                     if exist "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" (
@@ -158,9 +144,8 @@ pipeline {
                       exit /b 1
                     )
 
-                    echo Publishing %SLN% FolderProfile (same as DevOpsTool GSSWeb buildCommand)
-                    "%MSBUILD%" "%SLN%" /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=FolderProfile /ignoreprojectextensions:.rptproj;.vdproj /v:m
-                    if errorlevel 1 exit /b 1
+                    echo Skipping gssweb.sln FolderProfile on EBS. Agent BuildTools has no CrystalDecisions.
+                    echo Zip the website folder instead of compiling GSSReports2.
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
                 '''
