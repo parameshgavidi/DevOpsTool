@@ -92,35 +92,74 @@ pipeline {
                     echo Using MSBUILD=%MSBUILD%
                     echo Using PROJECT_REL=%PROJECT_REL%
                     echo Using SITE_REL=%SITE_REL%
-                    if not exist "%PROJECT_REL%" (
-                      echo ERROR: solution missing: %PROJECT_REL%
-                      echo DevOpsTool projectPath is %PROJECT_REL% inside gss-root.git
+                    echo Using COMPONENT_REL=%COMPONENT_REL%
+
+                    set "CSPROJ=%COMPONENT_REL%"
+                    if not exist "%CSPROJ%" if exist "Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj" set "CSPROJ=Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj"
+                    if not exist "%CSPROJ%" (
+                      echo Searching workspace for GSSWebComponent.csproj
+                      dir /s /b GSSWebComponent.csproj
+                      for /f "delims=" %%P in ('dir /s /b GSSWebComponent.csproj 2^>nul') do (
+                        echo Candidate %%P
+                        echo %%P | find /i "Crystal Reports Backup Files" >nul
+                        if errorlevel 1 if not defined CSPROJ_FOUND (
+                          set "CSPROJ=%%P"
+                          set "CSPROJ_FOUND=1"
+                        )
+                      )
+                    )
+                    if not exist "%CSPROJ%" (
+                      echo ERROR: GSSWebComponent.csproj not found in workspace
+                      dir /b
+                      dir /b "Shared Components" 2>nul
                       exit /b 1
                     )
-                    if not exist "%SITE_REL%" (
-                      echo ERROR: website folder missing: %SITE_REL%
-                      echo Clone is gss-root.git. SITE_REL is the folder next to the .sln, not a Git URL.
+                    echo Using CSPROJ=%CSPROJ%
+                    for %%I in ("%CSPROJ%") do set "CSPROJ_DIR=%%~dpI"
+
+                    set "SLN=%PROJECT_REL%"
+                    if not exist "%SLN%" if exist "WebV4\\gssweb\\gssweb.sln" set "SLN=WebV4\\gssweb\\gssweb.sln"
+                    if not exist "%SLN%" (
+                      for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do if not defined SLN_FOUND (
+                        set "SLN=%%P"
+                        set "SLN_FOUND=1"
+                      )
+                    )
+                    if not exist "%SLN%" (
+                      echo ERROR: gssweb.sln not found
+                      dir /s /b *.sln
                       exit /b 1
                     )
-                    if not exist "%SITE_REL%\\Bin" mkdir "%SITE_REL%\\Bin"
+                    echo Using SLN=%SLN%
+
+                    set "SITE=%SITE_REL%"
+                    if not exist "%SITE%" if exist "WebV4\\gssweb\\gssweb" set "SITE=WebV4\\gssweb\\gssweb"
+                    if not exist "%SITE%" (
+                      echo ERROR: website folder missing
+                      exit /b 1
+                    )
+                    echo Using SITE=%SITE%
+                    if not exist "%SITE%\\Bin" mkdir "%SITE%\\Bin"
                     if exist "WebV3\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV3\\gssweb\\PrecompiledWeb"
+                    if exist "WebV4\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV4\\gssweb\\PrecompiledWeb"
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
 
-                    "%MSBUILD%" "%COMPONENT_REL%" /t:Rebuild /p:Configuration=Release /v:m
+                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /v:m
                     if errorlevel 1 exit /b 1
 
-                    if exist "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" (
-                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" "%SITE_REL%\\Bin\\GSSWebComponent.dll"
-                    ) else if exist "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" (
-                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" "%SITE_REL%\\Bin\\GSSWebComponent.dll"
+                    if exist "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" (
+                      copy /Y "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" "%SITE%\\Bin\\GSSWebComponent.dll"
+                    ) else if exist "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" (
+                      copy /Y "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" "%SITE%\\Bin\\GSSWebComponent.dll"
                     ) else (
-                      echo ERROR: GSSWebComponent.dll not found after MSBuild
+                      echo ERROR: GSSWebComponent.dll not found after MSBuild under %CSPROJ_DIR%
+                      dir /s /b "%CSPROJ_DIR%GSSWebComponent.dll"
                       exit /b 1
                     )
 
-                    echo Publishing %PROJECT_REL% FolderProfile (same as DevOpsTool GSSWeb buildCommand)
-                    "%MSBUILD%" "%PROJECT_REL%" /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=FolderProfile /ignoreprojectextensions:.rptproj;.vdproj /v:m
+                    echo Publishing %SLN% FolderProfile (same as DevOpsTool GSSWeb buildCommand)
+                    "%MSBUILD%" "%SLN%" /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=FolderProfile /ignoreprojectextensions:.rptproj;.vdproj /v:m
                     if errorlevel 1 exit /b 1
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
@@ -135,14 +174,18 @@ pipeline {
                     withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
                         bat '''
                             echo Using SITE_REL=%SITE_REL%
-                            if not exist "%SITE_REL%\\Bin\\GSSWebComponent.dll" (
+                            set "SITE=%SITE_REL%"
+                            if not exist "%SITE%\\Bin\\GSSWebComponent.dll" if exist "WebV4\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll" set "SITE=WebV4\\gssweb\\gssweb"
+                            if not exist "%SITE%\\Bin\\GSSWebComponent.dll" (
                               echo ERROR: site Bin\\GSSWebComponent.dll missing — Sonar/MSBuild stage did not copy it
                               exit /b 1
                             )
 
-                            set "ZIP_SRC=%SITE_REL%"
+                            set "ZIP_SRC=%SITE%"
                             if exist "WebV3\\gssweb\\PrecompiledWeb\\GSSWeb" set "ZIP_SRC=WebV3\\gssweb\\PrecompiledWeb\\GSSWeb"
                             if exist "WebV3\\gssweb\\PrecompiledWeb\\gssweb" set "ZIP_SRC=WebV3\\gssweb\\PrecompiledWeb\\gssweb"
+                            if exist "WebV4\\gssweb\\PrecompiledWeb\\GSSWeb" set "ZIP_SRC=WebV4\\gssweb\\PrecompiledWeb\\GSSWeb"
+                            if exist "WebV4\\gssweb\\PrecompiledWeb\\gssweb" set "ZIP_SRC=WebV4\\gssweb\\PrecompiledWeb\\gssweb"
                             echo Zipping %ZIP_SRC%
 
                             if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
