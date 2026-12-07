@@ -1,0 +1,336 @@
+================================================================================
+GSSWEB JENKINS — PASTE THIS FILE (NO REPORTS)
+File: docs/fixes/JENKINS-GSSWEB-PASTE-NO-REPORTS.txt
+
+Use THIS file. Do not paste PASTE-WORKING.txt.
+
+You said we do not need reports. This script:
+  - Does NOT compile GSSReports / GSSReports2 / GSSReports3 / Crystal
+  - Strips those references from a temp GSSWebComponent.csproj
+  - Builds WebComponentDBAccess and other non-report DLLs
+  - Builds GSSWebComponent
+  - Zips the website folder
+
+Job:
+  Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
+
+HOW TO PASTE
+------------
+1. Open THIS file.
+2. Copy START PASTE through END PASTE.
+3. Jenkins → GSSWeb Build Pipeline → Configure → Pipeline.
+4. Delete the whole Script box. Paste.
+5. Groovy Sandbox CHECKED. Save. Build Now.
+6. Console should show: Removed report ref GSSReports...
+   then Copied GSSWebComponent.dll into site Bin
+================================================================================
+
+
+START PASTE
+================================================================================
+pipeline {
+    // Set the Node Label
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    environment {
+        sonar_secret         = credentials('sonar_api_key')
+        SONAR_TOKEN          = "${sonar_secret}"
+        SONAR_KEY            = '1369:GSSWeb'
+        SONAR_PROJECTNAME    = '1369 - GSSWeb'
+        // gss-root has no master. Local clone is on GSSv9.3S2.
+        SONAR_BRANCH         = 'GSSv9.3S2'
+        //SONAR_BRANCH       = "${BRANCH_NAME}"
+        RELEASE              = '1.0.0'
+        STATUS_NOTIFY        = 'devi.s.lam@usps.gov'
+        GIT_URL              = 'https://github.usps.gov/appdev/gss-root.git'
+        JFROG_CLI_BUILD_NAME = "${JOB_NAME}".replace('/', ' :: ')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL  = "${BUILD_URL}"
+        MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+        COMPONENT_REL        = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
+        // Same as DevOpsTool appsettings GSSWeb (Web Forms):
+        //   projectPath = WebV3\gssweb\gssweb.sln
+        //   website     = WebV3\gssweb\gssweb  (aspx / Bin next to the .sln)
+        PROJECT_REL          = 'WebV3\\gssweb\\gssweb.sln'
+        SITE_REL             = 'WebV3\\gssweb\\gssweb'
+        ARTIFACT_ZIP         = 'gssweb-iis.zip'
+        ARTIFACTORY_REPO     = 'eir-1369-snapshot'
+    }
+
+    tools {
+        jdk 'OpenJDK 21'
+    }
+
+    stages {
+        // Checkout source for single branch pipeline jobs
+        stage('SCM') {
+            steps {
+                git(url: "${GIT_URL}", branch: "${SONAR_BRANCH}", credentialsId: 'GitHubRead')
+            }
+        }
+
+        stage('Sonar scan branch') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                writeFile file: 'strip-gss-reports.ps1', text: '''
+$ErrorActionPreference = 'Stop'
+$c = $env:CSPROJ
+if (-not $c -or -not (Test-Path -LiteralPath $c)) { throw "CSPROJ missing: $c" }
+$dir = Split-Path -Parent $c
+$o = Join-Path $dir 'GSSWebComponent.jenkins.csproj'
+[xml]$x = Get-Content -LiteralPath $c
+$u = [string]$x.DocumentElement.NamespaceURI
+$nsmgr = New-Object System.Xml.XmlNamespaceManager($x.NameTable)
+if ($u) { [void]$nsmgr.AddNamespace('m', $u) }
+$xpaths = if ($u) {
+  @(
+    '//m:Reference[contains(@Include,"GSSReports")]',
+    '//m:ProjectReference[contains(@Include,"GSSReports")]'
+  )
+} else {
+  @(
+    '//Reference[contains(@Include,"GSSReports")]',
+    '//ProjectReference[contains(@Include,"GSSReports")]'
+  )
+}
+foreach ($xp in $xpaths) {
+  foreach ($node in @($x.SelectNodes($xp, $nsmgr))) {
+    Write-Host ("Removed report ref " + $node.GetAttribute('Include'))
+    [void]$node.ParentNode.RemoveChild($node)
+  }
+}
+$x.Save($o)
+Write-Host "Wrote $o"
+'''
+                bat '''
+                    @echo off
+                    echo Searching for MSBuild on this agent
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" (
+                      for /f "usebackq delims=" %%M in (`"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%M"
+                    )
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe"
+                    if not defined MSBUILD if exist "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe" set "MSBUILD=C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe"
+                    if not defined MSBUILD (
+                      echo ERROR: MSBUILD is not set and Visual Studio MSBuild.exe was not found
+                      exit /b 1
+                    )
+                    echo Using MSBUILD=%MSBUILD%
+
+                    set "CSPROJ=%COMPONENT_REL%"
+                    if not exist "%CSPROJ%" if exist "Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj" set "CSPROJ=Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj"
+                    if not exist "%CSPROJ%" (
+                      for /f "delims=" %%P in ('dir /s /b GSSWebComponent.csproj 2^>nul') do (
+                        echo %%P | find /i "Crystal Reports Backup Files" >nul
+                        if errorlevel 1 if not defined CSPROJ_FOUND (
+                          set "CSPROJ=%%P"
+                          set "CSPROJ_FOUND=1"
+                        )
+                      )
+                    )
+                    if not exist "%CSPROJ%" (
+                      echo ERROR: GSSWebComponent.csproj not found in workspace
+                      dir /s /b GSSWebComponent.csproj
+                      exit /b 1
+                    )
+                    echo Using CSPROJ=%CSPROJ%
+                    for %%I in ("%CSPROJ%") do set "CSPROJ_DIR=%%~dpI"
+
+                    set "SITE=%SITE_REL%"
+                    if not exist "%SITE%" if exist "WebV4\\gssweb\\gssweb" set "SITE=WebV4\\gssweb\\gssweb"
+                    if not exist "%SITE%" (
+                      echo ERROR: website folder missing
+                      exit /b 1
+                    )
+                    echo Using SITE=%SITE%
+                    if not exist "%SITE%\\Bin" mkdir "%SITE%\\Bin"
+                    dir /b "%SITE%\\Bin\\*.dll"
+
+                    echo Skipping GSSReports / Crystal. Staging non-report HintPath DLLs only
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\strip-gss-reports.ps1"
+                    if exist "%CSPROJ_DIR%GSSWebComponent.jenkins.csproj" (
+                      set "CSPROJ=%CSPROJ_DIR%GSSWebComponent.jenkins.csproj"
+                      echo Using stripped CSPROJ=%CSPROJ%
+                    )
+                    call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
+                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\bin\\Release"
+                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\PackageDataValidatorAndLoader\\bin\\Release"
+                    call :stage "Processing Logic.dll" "Shared Components\\Processing Logic\\bin\\Release"
+                    call :stage "TlcDdpDataProcessing.dll" "Shared Components\\TlcDdpDataProcessing\\bin\\Release"
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\bin\\Release"
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\WebComponentDBAccess\\bin\\Release"
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports*/**,**/*.rptproj,**/*.vdproj"
+
+                    echo Building non-Crystal shared components first
+                    call :buildone WebComponentDBAccess.csproj
+                    call :buildone TlcDdpDataProcessing.csproj
+                    call :buildone PackageDataValidatorAndLoader.csproj
+                    call :buildone "Processing Logic.csproj"
+                    call :buildone "Image Label Formats.csproj"
+
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\bin\\Release"
+                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\WebComponentDBAccess\\bin\\Release"
+                    call :stage "TlcDdpDataProcessing.dll" "Shared Components\\TlcDdpDataProcessing\\bin\\Release"
+                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\PackageDataValidatorAndLoader\\bin\\Release"
+                    call :stage "Processing Logic.dll" "Shared Components\\Processing Logic\\bin\\Release"
+                    call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
+
+                    echo Building %CSPROJ% without GSSReports references
+                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
+                    if errorlevel 1 exit /b 1
+
+                    if exist "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" (
+                      copy /Y "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" "%SITE%\\Bin\\GSSWebComponent.dll"
+                    ) else if exist "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" (
+                      copy /Y "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" "%SITE%\\Bin\\GSSWebComponent.dll"
+                    ) else (
+                      echo ERROR: GSSWebComponent.dll not found after MSBuild under %CSPROJ_DIR%
+                      exit /b 1
+                    )
+                    echo Copied GSSWebComponent.dll into site Bin
+                    echo Reports/Crystal not built. Zip website folder only.
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                    goto :eof
+
+                    :stage
+                    if not exist "%~2" mkdir "%~2"
+                    if exist "%SITE%\\Bin\\%~1" (
+                      copy /Y "%SITE%\\Bin\\%~1" "%~2\\%~1" >nul
+                      echo Staged %~1 from site Bin
+                      goto :eof
+                    )
+                    for /f "delims=" %%F in ('dir /s /b "%~1" 2^>nul') do (
+                      copy /Y "%%F" "%~2\\%~1" >nul
+                      echo Staged %~1 from %%F
+                      goto :eof
+                    )
+                    echo WARN did not find %~1
+                    goto :eof
+
+                    :buildone
+                    for /f "delims=" %%P in ('dir /s /b "%~1" 2^>nul') do (
+                      echo %%P | find /i "Crystal Reports Backup Files" >nul
+                      if not errorlevel 1 (
+                        rem skip backup
+                      ) else (
+                        echo %%P | find /i "GSSReports" >nul
+                        if not errorlevel 1 (
+                          rem skip Crystal reports projects
+                        ) else (
+                          echo Building %%P
+                          "%MSBUILD%" "%%P" /t:Build /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
+                        )
+                      )
+                    )
+                    goto :eof
+                '''
+            }
+        }
+
+        // Zip website folder and upload to Artifactory
+        stage('Artifactory') {
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            echo Using SITE_REL=%SITE_REL%
+                            set "SITE=%SITE_REL%"
+                            if not exist "%SITE%\\Bin\\GSSWebComponent.dll" if exist "WebV4\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll" set "SITE=WebV4\\gssweb\\gssweb"
+                            if not exist "%SITE%\\Bin\\GSSWebComponent.dll" (
+                              echo ERROR: site Bin\\GSSWebComponent.dll missing — Sonar/MSBuild stage did not copy it
+                              exit /b 1
+                            )
+
+                            set "ZIP_SRC=%SITE%"
+                            if exist "WebV3\\gssweb\\PrecompiledWeb\\GSSWeb" set "ZIP_SRC=WebV3\\gssweb\\PrecompiledWeb\\GSSWeb"
+                            if exist "WebV3\\gssweb\\PrecompiledWeb\\gssweb" set "ZIP_SRC=WebV3\\gssweb\\PrecompiledWeb\\gssweb"
+                            if exist "WebV4\\gssweb\\PrecompiledWeb\\GSSWeb" set "ZIP_SRC=WebV4\\gssweb\\PrecompiledWeb\\GSSWeb"
+                            if exist "WebV4\\gssweb\\PrecompiledWeb\\gssweb" set "ZIP_SRC=WebV4\\gssweb\\PrecompiledWeb\\gssweb"
+                            echo Zipping %ZIP_SRC%
+
+                            if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
+                            7za a "%ARTIFACT_ZIP%" "%ZIP_SRC%\\*" -xr!.git -xr!packages
+                            if errorlevel 1 (
+                              powershell -NoProfile -Command "Compress-Archive -Path '%ZIP_SRC%\\*' -DestinationPath $env:ARTIFACT_ZIP -Force"
+                            )
+                            if not exist "%ARTIFACT_ZIP%" (
+                              echo ERROR: %ARTIFACT_ZIP% was not created
+                              exit /b 1
+                            )
+
+                            jf --version
+                            jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                            jf rt ping --server-id=artifactory
+                            jf rt upload "%ARTIFACT_ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                            jf rt build-publish
+                        '''
+                    }
+                }
+            }
+        }
+
+        // Security Gate check on branches
+        stage('Security Gate Check') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            security_gate
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Publish test results') {
+            steps {
+                script {
+                    if (fileExists('TestResults/coverage.opencover.xml')) {
+                        recordCoverage(tools: [[parser: 'OPENCOVER', pattern: 'TestResults\\coverage.opencover.xml']])
+                    } else {
+                        echo 'GSSWeb Web Forms has no OpenCover file. Skipping recordCoverage.'
+                    }
+                }
+            }
+        }
+    }
+
+    // kicks off after the stages
+    post {
+        always {
+            archiveArtifacts artifacts: '*.zip, artifacts/*', fingerprint: true, allowEmptyArchive: true
+        }
+        success {
+            echo 'The Pipeline has run successfully.'
+            //mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has passed and the pipeline completed.", charset: 'UTF-8', mimeType: 'text/html'
+        }
+        failure {
+            echo 'The Pipeline has failed, sending email notification.'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has failed and stopped the pipeline. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================
+
+
+IF CONSOLE SAYS CS0246 on a GSSReports type inside GSSWebComponent
+-----------------------------------------------------------------
+GSSWebComponent C# still calls report APIs. Send that CS0246 line.
+
+
+================================================================================
+END
+================================================================================
