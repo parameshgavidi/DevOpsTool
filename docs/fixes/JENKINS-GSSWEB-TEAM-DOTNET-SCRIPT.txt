@@ -157,7 +157,7 @@ pipeline {
                     echo Using SITE_REL=%SITE_REL%
                     if not exist "%PROJECT_REL%" (
                       echo ERROR: solution missing: %PROJECT_REL%
-                      echo DevOpsTool projectPath is WebV3\gssweb\gssweb.sln inside gss-root.git
+                      echo DevOpsTool projectPath is %PROJECT_REL% inside gss-root.git
                       exit /b 1
                     )
                     if not exist "%SITE_REL%" (
@@ -309,6 +309,11 @@ website folder missing / SITE_REL / PROJECT_REL
           SITE_REL    = 'WebV3\\gssweb\\gssweb'
   WebV4:  PROJECT_REL = 'WebV4\\gssweb\\gssweb.sln'
           SITE_REL    = 'WebV4\\gssweb\\gssweb'
+
+unexpected char: '\'
+  Groovy parsed a Windows path in the script. Inside bat ''' ... '''
+  do not write WebV3\gssweb (single backslash). Use %PROJECT_REL%
+  or WebV3\\gssweb\\gssweb.sln.
 
 MSB4226 / SSRSReports.rptproj
   The sln FolderProfile line must keep:

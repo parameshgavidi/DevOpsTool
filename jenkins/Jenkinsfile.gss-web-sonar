@@ -76,7 +76,7 @@ pipeline {
                     echo Using SITE_REL=%SITE_REL%
                     if not exist "%PROJECT_REL%" (
                       echo ERROR: solution missing: %PROJECT_REL%
-                      echo DevOpsTool projectPath is WebV3\gssweb\gssweb.sln inside gss-root.git
+                      echo DevOpsTool projectPath is %PROJECT_REL% inside gss-root.git
                       exit /b 1
                     )
                     if not exist "%SITE_REL%" (
