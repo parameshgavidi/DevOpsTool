@@ -5,11 +5,10 @@
 //   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
 //   Configure → Pipeline → Definition: Pipeline script
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-WEBSITE.txt
+// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-BUILD18.txt
 //
-// GSSWeb is a classic ASP.NET website (same files as IIS
-// C:\inetpub\wwwroot\GSSWeb): App_Code, bin, AddressBook.aspx + .aspx.cs.
-// SITE_REL = WebV3\gssweb\gssweb maps 1:1 to that folder. Zip SITE_REL.
+// GSSWeb is a classic ASP.NET website (same files as IIS GSSWeb):
+// App_Code, bin, AddressBook.aspx + aspx.cs. SITE_REL maps 1:1. Zip SITE_REL.
 // Do not zip PrecompiledWeb. Do not build Crystal/GSSReports.
 //
 // Do NOT copy from the team file:
@@ -42,7 +41,7 @@ pipeline {
         JFROG_CLI_BUILD_URL  = "${BUILD_URL}"
         MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
         COMPONENT_REL        = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
-        // Same as IIS C:\inetpub\wwwroot\GSSWeb and DevOpsTool website=
+        // Same as IIS GSSWeb site and DevOpsTool website=
         PROJECT_REL          = 'WebV3\\gssweb\\gssweb.sln'
         SITE_REL             = 'WebV3\\gssweb\\gssweb'
         ARTIFACT_ZIP         = 'gssweb-iis.zip'
@@ -136,7 +135,7 @@ Write-Host "Wrote $o"
                       exit /b 1
                     )
                     echo Using IIS website folder SITE=%SITE%
-                    echo Same layout as C:\inetpub\wwwroot\GSSWeb: App_Code, bin, AddressBook.aspx
+                    echo Same layout as IIS GSSWeb: App_Code, bin, AddressBook.aspx
                     if not exist "%SITE%\\App_Code" if not exist "%SITE%\\app_code" (
                       echo ERROR: SITE is not the IIS website. Expected App_Code and .aspx files
                       dir /b "%SITE%"
@@ -231,7 +230,7 @@ Write-Host "Wrote $o"
 
                             set "ZIP_SRC=%SITE%"
                             echo Zipping IIS website folder %ZIP_SRC%
-                            echo Same files as C:\inetpub\wwwroot\GSSWeb: App_Code, bin, aspx
+                            echo Same files as IIS GSSWeb: App_Code, bin, aspx
                             dir /b "%ZIP_SRC%"
 
                             if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
