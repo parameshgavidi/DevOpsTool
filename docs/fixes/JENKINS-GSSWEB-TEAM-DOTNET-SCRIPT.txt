@@ -4,6 +4,10 @@ File: docs/fixes/JENKINS-GSSWEB-TEAM-DOTNET-SCRIPT.txt
 
 Paste-ready notepad. Use this on EBS Jenkins (not localhost).
 
+NEW FILE TO PASTE NOW (Groovy backslash fix):
+  docs/fixes/JENKINS-GSSWEB-PASTE-NOW.txt
+Use that file. Do not paste this older notepad if Jenkins said unexpected char: '\'.
+
 Job you already created:
 
   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
