@@ -47,6 +47,11 @@ TEAM FILE → OUR FILE
     security_gate
     not { changeRequest() }
 
+  SITE_REL is not a Git URL. It is the website folder inside gss-root:
+    WebV3\gssweb\gssweb
+  Used in Sonar (copy DLL into Bin) and Artifactory (zip that folder).
+  To switch to WebV4, change only SITE_REL. Do not change GIT_URL.
+
   Not copied (wrong for GSSWeb):
     build-wrapper-win-x86-64.exe   (C/C++ wrapper; GSSWeb is C# / Web Forms)
     /t:restore on a website .sln
@@ -99,6 +104,7 @@ pipeline {
         JFROG_CLI_BUILD_URL  = "${BUILD_URL}"
         MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
         COMPONENT_REL        = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
+        // Website folder inside gss-root (not a Git URL). Used by copy + zip.
         SITE_REL             = 'WebV3\\gssweb\\gssweb'
         ARTIFACT_ZIP         = 'gssweb-iis.zip'
         ARTIFACTORY_REPO     = 'eir-1369-snapshot'
@@ -130,6 +136,13 @@ pipeline {
                       exit /b 1
                     )
                     echo Using MSBUILD=%MSBUILD%
+                    echo Using SITE_REL=%SITE_REL%
+                    if not exist "%SITE_REL%" (
+                      echo ERROR: website folder missing: %SITE_REL%
+                      echo Clone is gss-root.git. SITE_REL is the folder inside that repo, not a Git URL.
+                      exit /b 1
+                    )
+                    if not exist "%SITE_REL%\\Bin" mkdir "%SITE_REL%\\Bin"
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
 
@@ -137,9 +150,9 @@ pipeline {
                     if errorlevel 1 exit /b 1
 
                     if exist "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" (
-                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" "WebV3\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll"
+                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\GSSWebComponent.dll" "%SITE_REL%\\Bin\\GSSWebComponent.dll"
                     ) else if exist "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" (
-                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" "WebV3\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll"
+                      copy /Y "Shared Components\\GSSWebComponent\\bin\\Release\\net48\\GSSWebComponent.dll" "%SITE_REL%\\Bin\\GSSWebComponent.dll"
                     ) else (
                       echo ERROR: GSSWebComponent.dll not found after MSBuild
                       exit /b 1
@@ -156,15 +169,16 @@ pipeline {
                 withFolderProperties {
                     withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
                         bat '''
-                            if not exist "WebV3\\gssweb\\gssweb\\Bin\\GSSWebComponent.dll" (
+                            echo Using SITE_REL=%SITE_REL%
+                            if not exist "%SITE_REL%\\Bin\\GSSWebComponent.dll" (
                               echo ERROR: site Bin\\GSSWebComponent.dll missing — Sonar/MSBuild stage did not copy it
                               exit /b 1
                             )
 
                             if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
-                            7za a "%ARTIFACT_ZIP%" "WebV3\\gssweb\\gssweb\\*" -xr!.git -xr!packages
+                            7za a "%ARTIFACT_ZIP%" "%SITE_REL%\\*" -xr!.git -xr!packages
                             if errorlevel 1 (
-                              powershell -NoProfile -Command "Compress-Archive -Path 'WebV3\\gssweb\\gssweb\\*' -DestinationPath $env:ARTIFACT_ZIP -Force"
+                              powershell -NoProfile -Command "Compress-Archive -Path ($env:SITE_REL + '\\*') -DestinationPath $env:ARTIFACT_ZIP -Force"
                             )
                             if not exist "%ARTIFACT_ZIP%" (
                               echo ERROR: %ARTIFACT_ZIP% was not created
@@ -234,8 +248,8 @@ END PASTE
 WHAT GREEN LOOKS LIKE
 ---------------------
   SCM                    clone gss-root branch GSSv9.3S2
-  Sonar scan branch      SonarScanner.MSBuild begin / MSBuild / end
-  Artifactory            gssweb-iis.zip uploaded
+  Sonar scan branch      Using SITE_REL=WebV3\gssweb\gssweb, then begin / MSBuild / end
+  Artifactory            zip %SITE_REL% into gssweb-iis.zip, then jf upload
   Security Gate Check    security_gate
   Publish test results   skip if no OpenCover (OK)
 
@@ -254,6 +268,12 @@ Authentication failed
 MSBUILD not found
   Agent has no Visual Studio. Copy the Windows label from a
   sibling GSS * Build job (do not use a Linux Java node).
+
+website folder missing / SITE_REL
+  Console prints Using SITE_REL=... then ERROR: website folder missing.
+  SITE_REL is a folder inside gss-root, not a Git URL.
+  WebV3:  SITE_REL = 'WebV3\\gssweb\\gssweb'
+  WebV4:  SITE_REL = 'WebV4\\gssweb\\gssweb'
 
 SonarScanner.MSBuild.exe
   The Jenkins tool name must be exactly:
