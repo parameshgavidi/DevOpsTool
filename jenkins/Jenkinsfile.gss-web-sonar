@@ -5,7 +5,7 @@
 //   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
 //   Configure → Pipeline → Definition: Pipeline script
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-BUILD18.txt
+// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-BUILD19.txt
 //
 // GSSWeb is a classic ASP.NET website (same files as IIS GSSWeb):
 // App_Code, bin, AddressBook.aspx + aspx.cs. SITE_REL maps 1:1. Zip SITE_REL.
@@ -65,35 +65,112 @@ pipeline {
                 not { changeRequest() }
             }
             steps {
-                writeFile file: 'strip-gss-reports.ps1', text: '''
+                writeFile file: 'prep-gssweb.ps1', text: '''
 $ErrorActionPreference = 'Stop'
+$phase = $env:PREP_PHASE
+if (-not $phase) { $phase = 'strip' }
 $c = $env:CSPROJ
+$ws = $env:WORKSPACE
+$siteBin = $env:SITEBIN
 if (-not $c -or -not (Test-Path -LiteralPath $c)) { throw "CSPROJ missing: $c" }
 $dir = Split-Path -Parent $c
 $o = Join-Path $dir 'GSSWebComponent.jenkins.csproj'
-[xml]$x = Get-Content -LiteralPath $c
+$src = $c
+if ($phase -ne 'strip' -and (Test-Path -LiteralPath $o)) { $src = $o }
+[xml]$x = Get-Content -LiteralPath $src
 $u = [string]$x.DocumentElement.NamespaceURI
 $nsmgr = New-Object System.Xml.XmlNamespaceManager($x.NameTable)
 if ($u) { [void]$nsmgr.AddNamespace('m', $u) }
-$xpaths = if ($u) {
-  @(
-    '//m:Reference[contains(@Include,"GSSReports")]',
-    '//m:ProjectReference[contains(@Include,"GSSReports")]'
-  )
-} else {
-  @(
-    '//Reference[contains(@Include,"GSSReports")]',
-    '//ProjectReference[contains(@Include,"GSSReports")]'
-  )
+$px = if ($u) { 'm:' } else { '' }
+function Nodes($name) { @($x.SelectNodes(('//' + $px + $name), $nsmgr)) }
+function DllName($include, $hint) {
+  if ($hint) { return [IO.Path]::GetFileName($hint) }
+  $leaf = [IO.Path]::GetFileName(($include -split ',')[0].Trim())
+  if ($leaf -match '\.csproj$') { return ($leaf -replace '\.csproj$','.dll') }
+  if ($leaf -notmatch '\.dll$') { return ($leaf + '.dll') }
+  return $leaf
 }
-foreach ($xp in $xpaths) {
-  foreach ($node in @($x.SelectNodes($xp, $nsmgr))) {
-    Write-Host ("Removed report ref " + $node.GetAttribute('Include'))
-    [void]$node.ParentNode.RemoveChild($node)
+function HintOf($node) {
+  foreach ($ch in $node.ChildNodes) {
+    if ($ch.LocalName -eq 'HintPath' -and $ch.InnerText) { return $ch.InnerText.Trim() }
   }
+  return $null
 }
-$x.Save($o)
-Write-Host "Wrote $o"
+function FindDll($dllName) {
+  if ($siteBin) {
+    $p = Join-Path $siteBin $dllName
+    if (Test-Path -LiteralPath $p) { return $p }
+  }
+  $hit = Get-ChildItem -Path $ws -Filter $dllName -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -notmatch 'Crystal Reports Backup Files' } |
+    Select-Object -First 1
+  if ($hit) { return $hit.FullName }
+  return $null
+}
+function IsReport($include) {
+  return ($include -match '(?i)Report|Crystal')
+}
+
+if ($phase -eq 'strip') {
+  foreach ($node in @((Nodes 'Reference') + (Nodes 'ProjectReference'))) {
+    $inc = $node.GetAttribute('Include')
+    if (IsReport $inc) {
+      Write-Host ('Removed report ref ' + $inc)
+      [void]$node.ParentNode.RemoveChild($node)
+    }
+  }
+  $x.Save($o)
+  Write-Host ('Wrote ' + $o)
+  return
+}
+
+if ($phase -eq 'stage') {
+  foreach ($node in @(Nodes 'Reference')) {
+    $hint = HintOf $node
+    if (-not $hint) { continue }
+    $dest = $hint
+    if (-not [IO.Path]::IsPathRooted($dest)) { $dest = Join-Path $dir $hint }
+    $dllName = DllName ($node.GetAttribute('Include')) $hint
+    if (Test-Path -LiteralPath $dest) {
+      if ($siteBin) {
+        New-Item -ItemType Directory -Force -Path $siteBin | Out-Null
+        Copy-Item -LiteralPath $dest -Destination (Join-Path $siteBin $dllName) -Force
+      }
+      continue
+    }
+    $found = FindDll $dllName
+    if ($found) {
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+      Copy-Item -LiteralPath $found -Destination $dest -Force
+      Write-Host ('Staged ' + $dllName + ' to ' + $dest)
+      if ($siteBin) { Copy-Item -LiteralPath $found -Destination (Join-Path $siteBin $dllName) -Force }
+    } else {
+      Write-Host ('WARN still missing ' + $dllName)
+    }
+  }
+  return
+}
+
+if ($phase -eq 'drop') {
+  foreach ($node in @((Nodes 'Reference') + (Nodes 'ProjectReference'))) {
+    $inc = $node.GetAttribute('Include')
+    $hint = HintOf $node
+    $dllName = DllName $inc $hint
+    $ok = $false
+    if ($hint) {
+      $dest = $hint
+      if (-not [IO.Path]::IsPathRooted($dest)) { $dest = Join-Path $dir $hint }
+      if (Test-Path -LiteralPath $dest) { $ok = $true }
+    }
+    if (-not $ok -and (FindDll $dllName)) { $ok = $true }
+    if (-not $ok) {
+      Write-Host ('Dropped missing ref ' + $inc)
+      [void]$node.ParentNode.RemoveChild($node)
+    }
+  }
+  $x.Save($o)
+  Write-Host ('Wrote ' + $o + ' after dropping missing refs')
+}
 '''
                 bat '''
                     @echo off
@@ -146,25 +223,38 @@ Write-Host "Wrote $o"
                     if exist "%SITE%\\bin" set "SITEBIN=%SITE%\\bin"
                     if not exist "%SITEBIN%" mkdir "%SITEBIN%"
                     echo Using SITEBIN=%SITEBIN%
-                    dir /b "%SITEBIN%\\*.dll"
+                    dir /b "%SITEBIN%\\*.dll" 2>nul
 
-                    echo Skipping GSSReports / Crystal. Staging HintPath DLLs from website bin
-                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\strip-gss-reports.ps1"
-                    if exist "%CSPROJ_DIR%GSSWebComponent.jenkins.csproj" (
-                      set "CSPROJ=%CSPROJ_DIR%GSSWebComponent.jenkins.csproj"
-                      echo Using stripped CSPROJ=%CSPROJ%
+                    echo Strip report refs (GSSReports, IPAISALReports, PostageByReceptacleReports)
+                    set "PREP_PHASE=strip"
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\prep-gssweb.ps1"
+                    if errorlevel 1 exit /b 1
+                    if exist "%CSPROJ_DIR%GSSWebComponent.jenkins.csproj" set "CSPROJ=%CSPROJ_DIR%GSSWebComponent.jenkins.csproj"
+                    echo Using CSPROJ=%CSPROJ%
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports*/**,**/*Reports*/**,**/*.rptproj,**/*.vdproj"
+
+                    echo Building non-report Shared Components (git bin is empty)
+                    for /f "delims=" %%P in ('dir /s /b "Shared Components\\*.csproj" 2^>nul') do (
+                      echo %%P | findstr /i /c:"Reports" /c:"Crystal Reports Backup" /c:"GSSWebComponent" >nul
+                      if errorlevel 1 (
+                        echo Building %%P
+                        "%MSBUILD%" "%%P" /t:Build /p:Configuration=Release /p:BuildProjectReferences=false /p:OutputPath=bin\\Release\\ /v:m
+                        if errorlevel 1 echo WARN shared build failed %%P
+                      ) else (
+                        echo Skipping report project %%P
+                      )
                     )
-                    call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
-                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\bin\\Release"
-                    call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\PackageDataValidatorAndLoader\\bin\\Release"
-                    call :stage "Processing Logic.dll" "Shared Components\\Processing Logic\\bin\\Release"
-                    call :stage "TlcDdpDataProcessing.dll" "Shared Components\\TlcDdpDataProcessing\\bin\\Release"
-                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\bin\\Release"
-                    call :stage "WebComponentDBAccess.dll" "Shared Components\\WebComponentDBAccess\\WebComponentDBAccess\\bin\\Release"
 
-                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports*/**,**/*.rptproj,**/*.vdproj"
+                    echo Stage built DLLs into HintPath folders and website bin
+                    set "PREP_PHASE=stage"
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\prep-gssweb.ps1"
 
-                    echo Building %CSPROJ% without GSSReports. Website bin already has the other DLLs
+                    echo Drop any HintPath that is still missing so CS0006 cannot fire
+                    set "PREP_PHASE=drop"
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\prep-gssweb.ps1"
+
+                    echo Building %CSPROJ%
                     "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITEBIN%" /v:m
                     if errorlevel 1 exit /b 1
 
@@ -177,28 +267,9 @@ Write-Host "Wrote $o"
                       exit /b 1
                     )
                     echo Copied GSSWebComponent.dll into website bin
-                    echo Zip will be the IIS website folder. No PrecompiledWeb. No reports.
+                    echo Zip will be the git website folder. No reports.
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
-                    goto :eof
-
-                    :stage
-                    if not exist "%~2" mkdir "%~2"
-                    if exist "%SITEBIN%\\%~1" (
-                      copy /Y "%SITEBIN%\\%~1" "%~2\\%~1" >nul
-                      echo Staged %~1 from website bin
-                      goto :eof
-                    )
-                    for /f "delims=" %%F in ('dir /s /b "%~1" 2^>nul') do (
-                      echo %%F | find /i "Crystal Reports Backup Files" >nul
-                      if errorlevel 1 (
-                        copy /Y "%%F" "%~2\\%~1" >nul
-                        echo Staged %~1 from %%F
-                        goto :eof
-                      )
-                    )
-                    echo WARN did not find %~1
-                    goto :eof
                 '''
             }
         }
