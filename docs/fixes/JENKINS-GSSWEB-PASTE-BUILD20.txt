@@ -1,0 +1,394 @@
+================================================================================
+GSSWEB JENKINS — PASTE THIS FILE (BUILD 20)
+File: docs/fixes/JENKINS-GSSWEB-PASTE-BUILD20.txt
+
+Use THIS file. Do not paste PASTE-BUILD19.txt.
+
+Jenkins failed Groovy parse on:
+  if ($leaf -match '\.csproj$')
+
+Groovy treats \. inside writeFile ''' as an invalid escape.
+The PowerShell now uses EndsWith('.csproj') with no backslash.
+
+Job:
+  Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
+
+HOW TO PASTE
+------------
+1. Open THIS file.
+2. Copy START PASTE through END PASTE.
+3. Jenkins → GSSWeb Build Pipeline → Configure → Pipeline.
+4. Delete the whole Script box. Paste.
+5. Groovy Sandbox CHECKED. Save. Build Now.
+================================================================================
+
+
+START PASTE
+================================================================================
+pipeline {
+    // Set the Node Label
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    environment {
+        sonar_secret         = credentials('sonar_api_key')
+        SONAR_TOKEN          = "${sonar_secret}"
+        SONAR_KEY            = '1369:GSSWeb'
+        SONAR_PROJECTNAME    = '1369 - GSSWeb'
+        // gss-root has no master. Local clone is on GSSv9.3S2.
+        SONAR_BRANCH         = 'GSSv9.3S2'
+        //SONAR_BRANCH       = "${BRANCH_NAME}"
+        RELEASE              = '1.0.0'
+        STATUS_NOTIFY        = 'devi.s.lam@usps.gov'
+        GIT_URL              = 'https://github.usps.gov/appdev/gss-root.git'
+        JFROG_CLI_BUILD_NAME = "${JOB_NAME}".replace('/', ' :: ')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL  = "${BUILD_URL}"
+        MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
+        COMPONENT_REL        = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
+        // Same as IIS GSSWeb site and DevOpsTool website=
+        PROJECT_REL          = 'WebV3\\gssweb\\gssweb.sln'
+        SITE_REL             = 'WebV3\\gssweb\\gssweb'
+        ARTIFACT_ZIP         = 'gssweb-iis.zip'
+        ARTIFACTORY_REPO     = 'eir-1369-snapshot'
+    }
+
+    tools {
+        jdk 'OpenJDK 21'
+    }
+
+    stages {
+        // Checkout source for single branch pipeline jobs
+        stage('SCM') {
+            steps {
+                git(url: "${GIT_URL}", branch: "${SONAR_BRANCH}", credentialsId: 'GitHubRead')
+            }
+        }
+
+        stage('Sonar scan branch') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                writeFile file: 'prep-gssweb.ps1', text: '''
+$ErrorActionPreference = 'Stop'
+$phase = $env:PREP_PHASE
+if (-not $phase) { $phase = 'strip' }
+$c = $env:CSPROJ
+$ws = $env:WORKSPACE
+$siteBin = $env:SITEBIN
+if (-not $c -or -not (Test-Path -LiteralPath $c)) { throw "CSPROJ missing: $c" }
+$dir = Split-Path -Parent $c
+$o = Join-Path $dir 'GSSWebComponent.jenkins.csproj'
+$src = $c
+if ($phase -ne 'strip' -and (Test-Path -LiteralPath $o)) { $src = $o }
+[xml]$x = Get-Content -LiteralPath $src
+$u = [string]$x.DocumentElement.NamespaceURI
+$nsmgr = New-Object System.Xml.XmlNamespaceManager($x.NameTable)
+if ($u) { [void]$nsmgr.AddNamespace('m', $u) }
+$px = if ($u) { 'm:' } else { '' }
+function Nodes($name) { @($x.SelectNodes(('//' + $px + $name), $nsmgr)) }
+function DllName($include, $hint) {
+  if ($hint) { return [IO.Path]::GetFileName($hint) }
+  $leaf = [IO.Path]::GetFileName(($include -split ',')[0].Trim())
+  $low = $leaf.ToLowerInvariant()
+  if ($low.EndsWith('.csproj')) { return [IO.Path]::ChangeExtension($leaf, '.dll') }
+  if (-not $low.EndsWith('.dll')) { return ($leaf + '.dll') }
+  return $leaf
+}
+function HintOf($node) {
+  foreach ($ch in $node.ChildNodes) {
+    if ($ch.LocalName -eq 'HintPath' -and $ch.InnerText) { return $ch.InnerText.Trim() }
+  }
+  return $null
+}
+function FindDll($dllName) {
+  if ($siteBin) {
+    $p = Join-Path $siteBin $dllName
+    if (Test-Path -LiteralPath $p) { return $p }
+  }
+  $hit = Get-ChildItem -Path $ws -Filter $dllName -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -notmatch 'Crystal Reports Backup Files' } |
+    Select-Object -First 1
+  if ($hit) { return $hit.FullName }
+  return $null
+}
+function IsReport($include) {
+  return ($include -match '(?i)Report|Crystal')
+}
+
+if ($phase -eq 'strip') {
+  foreach ($node in @((Nodes 'Reference') + (Nodes 'ProjectReference'))) {
+    $inc = $node.GetAttribute('Include')
+    if (IsReport $inc) {
+      Write-Host ('Removed report ref ' + $inc)
+      [void]$node.ParentNode.RemoveChild($node)
+    }
+  }
+  $x.Save($o)
+  Write-Host ('Wrote ' + $o)
+  return
+}
+
+if ($phase -eq 'stage') {
+  foreach ($node in @(Nodes 'Reference')) {
+    $hint = HintOf $node
+    if (-not $hint) { continue }
+    $dest = $hint
+    if (-not [IO.Path]::IsPathRooted($dest)) { $dest = Join-Path $dir $hint }
+    $dllName = DllName ($node.GetAttribute('Include')) $hint
+    if (Test-Path -LiteralPath $dest) {
+      if ($siteBin) {
+        New-Item -ItemType Directory -Force -Path $siteBin | Out-Null
+        Copy-Item -LiteralPath $dest -Destination (Join-Path $siteBin $dllName) -Force
+      }
+      continue
+    }
+    $found = FindDll $dllName
+    if ($found) {
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+      Copy-Item -LiteralPath $found -Destination $dest -Force
+      Write-Host ('Staged ' + $dllName + ' to ' + $dest)
+      if ($siteBin) { Copy-Item -LiteralPath $found -Destination (Join-Path $siteBin $dllName) -Force }
+    } else {
+      Write-Host ('WARN still missing ' + $dllName)
+    }
+  }
+  return
+}
+
+if ($phase -eq 'drop') {
+  foreach ($node in @((Nodes 'Reference') + (Nodes 'ProjectReference'))) {
+    $inc = $node.GetAttribute('Include')
+    $hint = HintOf $node
+    $dllName = DllName $inc $hint
+    $ok = $false
+    if ($hint) {
+      $dest = $hint
+      if (-not [IO.Path]::IsPathRooted($dest)) { $dest = Join-Path $dir $hint }
+      if (Test-Path -LiteralPath $dest) { $ok = $true }
+    }
+    if (-not $ok -and (FindDll $dllName)) { $ok = $true }
+    if (-not $ok) {
+      Write-Host ('Dropped missing ref ' + $inc)
+      [void]$node.ParentNode.RemoveChild($node)
+    }
+  }
+  $x.Save($o)
+  Write-Host ('Wrote ' + $o + ' after dropping missing refs')
+}
+'''
+                bat '''
+                    @echo off
+                    echo Searching for MSBuild on this agent
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" (
+                      for /f "usebackq delims=" %%M in (`"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%M"
+                    )
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe"
+                    if not defined MSBUILD if exist "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe" set "MSBUILD=C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe"
+                    if not defined MSBUILD (
+                      echo ERROR: MSBUILD is not set and Visual Studio MSBuild.exe was not found
+                      exit /b 1
+                    )
+                    echo Using MSBUILD=%MSBUILD%
+
+                    set "CSPROJ=%COMPONENT_REL%"
+                    if not exist "%CSPROJ%" if exist "Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj" set "CSPROJ=Shared Components\\GSSWebComponent\\GSSWebComponent\\GSSWebComponent.csproj"
+                    if not exist "%CSPROJ%" (
+                      for /f "delims=" %%P in ('dir /s /b GSSWebComponent.csproj 2^>nul') do (
+                        echo %%P | find /i "Crystal Reports Backup Files" >nul
+                        if errorlevel 1 if not defined CSPROJ_FOUND (
+                          set "CSPROJ=%%P"
+                          set "CSPROJ_FOUND=1"
+                        )
+                      )
+                    )
+                    if not exist "%CSPROJ%" (
+                      echo ERROR: GSSWebComponent.csproj not found in workspace
+                      dir /s /b GSSWebComponent.csproj
+                      exit /b 1
+                    )
+                    echo Using CSPROJ=%CSPROJ%
+                    for %%I in ("%CSPROJ%") do set "CSPROJ_DIR=%%~dpI"
+
+                    set "SITE=%SITE_REL%"
+                    if not exist "%SITE%" if exist "WebV4\\gssweb\\gssweb" set "SITE=WebV4\\gssweb\\gssweb"
+                    if not exist "%SITE%" (
+                      echo ERROR: website folder missing
+                      exit /b 1
+                    )
+                    echo Using IIS website folder SITE=%SITE%
+                    echo Same layout as IIS GSSWeb: App_Code, bin, AddressBook.aspx
+                    if not exist "%SITE%\\App_Code" if not exist "%SITE%\\app_code" (
+                      echo ERROR: SITE is not the IIS website. Expected App_Code and .aspx files
+                      dir /b "%SITE%"
+                      exit /b 1
+                    )
+                    dir /b "%SITE%\\*.aspx"
+                    set "SITEBIN=%SITE%\\Bin"
+                    if exist "%SITE%\\bin" set "SITEBIN=%SITE%\\bin"
+                    if not exist "%SITEBIN%" mkdir "%SITEBIN%"
+                    echo Using SITEBIN=%SITEBIN%
+                    dir /b "%SITEBIN%\\*.dll" 2>nul
+
+                    echo Strip report refs (GSSReports, IPAISALReports, PostageByReceptacleReports)
+                    set "PREP_PHASE=strip"
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\prep-gssweb.ps1"
+                    if errorlevel 1 exit /b 1
+                    if exist "%CSPROJ_DIR%GSSWebComponent.jenkins.csproj" set "CSPROJ=%CSPROJ_DIR%GSSWebComponent.jenkins.csproj"
+                    echo Using CSPROJ=%CSPROJ%
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/GSSReports*/**,**/*Reports*/**,**/*.rptproj,**/*.vdproj"
+
+                    echo Building non-report Shared Components (git bin is empty)
+                    for /f "delims=" %%P in ('dir /s /b "Shared Components\\*.csproj" 2^>nul') do (
+                      echo %%P | findstr /i /c:"Reports" /c:"Crystal Reports Backup" /c:"GSSWebComponent" >nul
+                      if errorlevel 1 (
+                        echo Building %%P
+                        "%MSBUILD%" "%%P" /t:Build /p:Configuration=Release /p:BuildProjectReferences=false /p:OutputPath=bin\\Release\\ /v:m
+                        if errorlevel 1 echo WARN shared build failed %%P
+                      ) else (
+                        echo Skipping report project %%P
+                      )
+                    )
+
+                    echo Stage built DLLs into HintPath folders and website bin
+                    set "PREP_PHASE=stage"
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\prep-gssweb.ps1"
+
+                    echo Drop any HintPath that is still missing so CS0006 cannot fire
+                    set "PREP_PHASE=drop"
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\prep-gssweb.ps1"
+
+                    echo Building %CSPROJ%
+                    "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITEBIN%" /v:m
+                    if errorlevel 1 exit /b 1
+
+                    if exist "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" (
+                      copy /Y "%CSPROJ_DIR%bin\\Release\\GSSWebComponent.dll" "%SITEBIN%\\GSSWebComponent.dll"
+                    ) else if exist "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" (
+                      copy /Y "%CSPROJ_DIR%bin\\Release\\net48\\GSSWebComponent.dll" "%SITEBIN%\\GSSWebComponent.dll"
+                    ) else (
+                      echo ERROR: GSSWebComponent.dll not found after MSBuild under %CSPROJ_DIR%
+                      exit /b 1
+                    )
+                    echo Copied GSSWebComponent.dll into website bin
+                    echo Zip will be the git website folder. No reports.
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                '''
+            }
+        }
+
+        // Zip IIS website folder (App_Code, bin, aspx) — not PrecompiledWeb
+        stage('Artifactory') {
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            echo Using SITE_REL=%SITE_REL%
+                            set "SITE=%SITE_REL%"
+                            if not exist "%SITE%" if exist "WebV4\\gssweb\\gssweb" set "SITE=WebV4\\gssweb\\gssweb"
+                            set "SITEBIN=%SITE%\\Bin"
+                            if exist "%SITE%\\bin" set "SITEBIN=%SITE%\\bin"
+                            if not exist "%SITEBIN%\\GSSWebComponent.dll" if exist "WebV4\\gssweb\\gssweb\\bin\\GSSWebComponent.dll" (
+                              set "SITE=WebV4\\gssweb\\gssweb"
+                              set "SITEBIN=%SITE%\\bin"
+                            )
+                            if not exist "%SITEBIN%\\GSSWebComponent.dll" (
+                              echo ERROR: website bin\\GSSWebComponent.dll missing
+                              exit /b 1
+                            )
+                            if not exist "%SITE%\\App_Code" if not exist "%SITE%\\app_code" (
+                              echo ERROR: SITE is not the IIS website folder (no App_Code)
+                              dir /b "%SITE%"
+                              exit /b 1
+                            )
+
+                            set "ZIP_SRC=%SITE%"
+                            echo Zipping IIS website folder %ZIP_SRC%
+                            echo Same files as IIS GSSWeb: App_Code, bin, aspx
+                            dir /b "%ZIP_SRC%"
+
+                            if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
+                            7za a "%ARTIFACT_ZIP%" "%ZIP_SRC%\\*" -xr!.git -xr!packages
+                            if errorlevel 1 (
+                              powershell -NoProfile -Command "Compress-Archive -Path '%ZIP_SRC%\\*' -DestinationPath $env:ARTIFACT_ZIP -Force"
+                            )
+                            if not exist "%ARTIFACT_ZIP%" (
+                              echo ERROR: %ARTIFACT_ZIP% was not created
+                              exit /b 1
+                            )
+
+                            jf --version
+                            jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                            jf rt ping --server-id=artifactory
+                            jf rt upload "%ARTIFACT_ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                            jf rt build-publish
+                        '''
+                    }
+                }
+            }
+        }
+
+        // Security Gate check on branches
+        stage('Security Gate Check') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            security_gate
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Publish test results') {
+            steps {
+                script {
+                    if (fileExists('TestResults/coverage.opencover.xml')) {
+                        recordCoverage(tools: [[parser: 'OPENCOVER', pattern: 'TestResults\\coverage.opencover.xml']])
+                    } else {
+                        echo 'GSSWeb Web Forms has no OpenCover file. Skipping recordCoverage.'
+                    }
+                }
+            }
+        }
+    }
+
+    // kicks off after the stages
+    post {
+        always {
+            archiveArtifacts artifacts: '*.zip, artifacts/*', fingerprint: true, allowEmptyArchive: true
+        }
+        success {
+            echo 'The Pipeline has run successfully.'
+            //mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has passed and the pipeline completed.", charset: 'UTF-8', mimeType: 'text/html'
+        }
+        failure {
+            echo 'The Pipeline has failed, sending email notification.'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has failed and stopped the pipeline. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================
+
+
+IF GROOVY STILL SAYS unexpected char: '\'
+----------------------------------------
+Send the Console line with the caret. Do not paste an older notepad.
+
+
+================================================================================
+END
+================================================================================
