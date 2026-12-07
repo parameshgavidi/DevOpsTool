@@ -5,7 +5,7 @@
 //   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
 //   Configure → Pipeline → Definition: Pipeline script
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-WORKING.txt
+// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-NO-REPORTS.txt
 //
 // Do NOT copy from the team file:
 //   ecm-CAPTIVA.git, 9999:csharp, master, deploy9999, SMSWrapper, USPSGABCustom.csproj
@@ -63,6 +63,36 @@ pipeline {
                 not { changeRequest() }
             }
             steps {
+                writeFile file: 'strip-gss-reports.ps1', text: '''
+$ErrorActionPreference = 'Stop'
+$c = $env:CSPROJ
+if (-not $c -or -not (Test-Path -LiteralPath $c)) { throw "CSPROJ missing: $c" }
+$dir = Split-Path -Parent $c
+$o = Join-Path $dir 'GSSWebComponent.jenkins.csproj'
+[xml]$x = Get-Content -LiteralPath $c
+$u = [string]$x.DocumentElement.NamespaceURI
+$nsmgr = New-Object System.Xml.XmlNamespaceManager($x.NameTable)
+if ($u) { [void]$nsmgr.AddNamespace('m', $u) }
+$xpaths = if ($u) {
+  @(
+    '//m:Reference[contains(@Include,"GSSReports")]',
+    '//m:ProjectReference[contains(@Include,"GSSReports")]'
+  )
+} else {
+  @(
+    '//Reference[contains(@Include,"GSSReports")]',
+    '//ProjectReference[contains(@Include,"GSSReports")]'
+  )
+}
+foreach ($xp in $xpaths) {
+  foreach ($node in @($x.SelectNodes($xp, $nsmgr))) {
+    Write-Host ("Removed report ref " + $node.GetAttribute('Include'))
+    [void]$node.ParentNode.RemoveChild($node)
+  }
+}
+$x.Save($o)
+Write-Host "Wrote $o"
+'''
                 bat '''
                     @echo off
                     echo Searching for MSBuild on this agent
@@ -106,10 +136,12 @@ pipeline {
                     if not exist "%SITE%\\Bin" mkdir "%SITE%\\Bin"
                     dir /b "%SITE%\\Bin\\*.dll"
 
-                    echo Staging HintPath DLLs from site Bin so CS0006 does not fire
-                    call :stage "GSSReports.dll" "Shared Components\\GSSReports\\bin\\Release"
-                    call :stage "GSSReports2.dll" "Shared Components\\GSSReports2\\bin\\Release"
-                    call :stage "GSSReports3.dll" "Shared Components\\GSSReports3\\bin\\Release"
+                    echo Skipping GSSReports / Crystal. Staging non-report HintPath DLLs only
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%WORKSPACE%\\strip-gss-reports.ps1"
+                    if exist "%CSPROJ_DIR%GSSWebComponent.jenkins.csproj" (
+                      set "CSPROJ=%CSPROJ_DIR%GSSWebComponent.jenkins.csproj"
+                      echo Using stripped CSPROJ=%CSPROJ%
+                    )
                     call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
                     call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\bin\\Release"
                     call :stage "PackageDataValidatorAndLoader.dll" "Shared Components\\PackageDataValidatorAndLoader\\PackageDataValidatorAndLoader\\bin\\Release"
@@ -134,7 +166,7 @@ pipeline {
                     call :stage "Processing Logic.dll" "Shared Components\\Processing Logic\\bin\\Release"
                     call :stage "Image Label Formats.dll" "Shared Components\\Image Label Formats\\bin\\Release"
 
-                    echo Building %CSPROJ% with site Bin as ReferencePath
+                    echo Building %CSPROJ% without GSSReports references
                     "%MSBUILD%" "%CSPROJ%" /t:Rebuild /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
                     if errorlevel 1 exit /b 1
 
@@ -147,7 +179,7 @@ pipeline {
                       exit /b 1
                     )
                     echo Copied GSSWebComponent.dll into site Bin
-                    echo Skipping gssweb.sln FolderProfile. No CrystalDecisions on this agent.
+                    echo Reports/Crystal not built. Zip website folder only.
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
                     goto :eof
@@ -170,9 +202,16 @@ pipeline {
                     :buildone
                     for /f "delims=" %%P in ('dir /s /b "%~1" 2^>nul') do (
                       echo %%P | find /i "Crystal Reports Backup Files" >nul
-                      if errorlevel 1 (
-                        echo Building %%P
-                        "%MSBUILD%" "%%P" /t:Build /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
+                      if not errorlevel 1 (
+                        rem skip backup
+                      ) else (
+                        echo %%P | find /i "GSSReports" >nul
+                        if not errorlevel 1 (
+                          rem skip Crystal reports projects
+                        ) else (
+                          echo Building %%P
+                          "%MSBUILD%" "%%P" /t:Build /p:Configuration=Release /p:BuildProjectReferences=false /p:ReferencePath="%CD%\\%SITE%\\Bin" /v:m
+                        )
                       )
                     )
                     goto :eof
