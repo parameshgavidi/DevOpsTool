@@ -5,7 +5,7 @@
 //   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
 //   Configure → Pipeline → Definition: Pipeline script
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-BUILD19.txt
+// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-BUILD20.txt
 //
 // GSSWeb is a classic ASP.NET website (same files as IIS GSSWeb):
 // App_Code, bin, AddressBook.aspx + aspx.cs. SITE_REL maps 1:1. Zip SITE_REL.
@@ -86,8 +86,9 @@ function Nodes($name) { @($x.SelectNodes(('//' + $px + $name), $nsmgr)) }
 function DllName($include, $hint) {
   if ($hint) { return [IO.Path]::GetFileName($hint) }
   $leaf = [IO.Path]::GetFileName(($include -split ',')[0].Trim())
-  if ($leaf -match '\.csproj$') { return ($leaf -replace '\.csproj$','.dll') }
-  if ($leaf -notmatch '\.dll$') { return ($leaf + '.dll') }
+  $low = $leaf.ToLowerInvariant()
+  if ($low.EndsWith('.csproj')) { return [IO.Path]::ChangeExtension($leaf, '.dll') }
+  if (-not $low.EndsWith('.dll')) { return ($leaf + '.dll') }
   return $leaf
 }
 function HintOf($node) {
