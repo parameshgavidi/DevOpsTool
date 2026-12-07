@@ -31,7 +31,7 @@ TEAM FILE → OUR FILE
   Branch            master                   → GSSv9.3S2
   SONAR_KEY         9999:csharp              → 1369:GSSWeb
   SONAR_PROJECTNAME 9999 - CSharp            → 1369 - GSSWeb
-  csproj            USPSGABCustom.csproj     → GSSWebComponent.csproj
+  csproj            USPSGABCustom.csproj     → GSSWebComponent.csproj + gssweb.sln
   zip               SMSWrapper_%RELEASE%.zip → gssweb-iis.zip
   Artifactory       eir-9999-snapshot        → eir-1369-snapshot
   credentials       deploy9999               → deploy1369
@@ -47,16 +47,30 @@ TEAM FILE → OUR FILE
     security_gate
     not { changeRequest() }
 
-  SITE_REL is not a Git URL. It is the website folder inside gss-root:
-    WebV3\gssweb\gssweb
-  Used in Sonar (copy DLL into Bin) and Artifactory (zip that folder).
-  To switch to WebV4, change only SITE_REL. Do not change GIT_URL.
+  Same as DevOpsTool GSSWeb (Web Forms) in appsettings:
+
+    DevOpsTool                  Jenkins
+    type Web Forms              MSBuild (.NET Framework), not dotnet
+    projectPath                 PROJECT_REL = WebV3\gssweb\gssweb.sln
+    website folder              SITE_REL    = WebV3\gssweb\gssweb
+    buildCommand FolderProfile  MSBuild PROJECT_REL DeployOnBuild FolderProfile
+    setup *.vdproj              skip in this EBS job (no devenv MSI here)
+
+  Build order (same as the working DevOpsTool GSSWeb command):
+    1. MSBuild Shared Components\GSSWebComponent\GSSWebComponent.csproj
+    2. copy DLL into SITE_REL\Bin
+    3. MSBuild gssweb.sln /p:DeployOnBuild=true /p:PublishProfile=FolderProfile
+    4. zip PrecompiledWeb (else SITE_REL)
+
+  Skip SSRS .rptproj and installer .vdproj on the sln
+  (/ignoreprojectextensions:.rptproj;.vdproj).
+  To switch to WebV4, change PROJECT_REL and SITE_REL. Do not change GIT_URL.
 
   Not copied (wrong for GSSWeb):
     build-wrapper-win-x86-64.exe   (C/C++ wrapper; GSSWeb is C# / Web Forms)
-    /t:restore on a website .sln
+    /t:restore / dotnet restore on a website .sln
     Maven / pom.xml / java -version Initialize
-    IIS copy / Ansible
+    IIS copy / Ansible / devenv MSI
 
 
 HOW TO PASTE (2 minutes)
@@ -104,7 +118,10 @@ pipeline {
         JFROG_CLI_BUILD_URL  = "${BUILD_URL}"
         MSBUILD_SCANNER_HOME = tool 'SonarScanner for .NET Framework Default'
         COMPONENT_REL        = 'Shared Components\\GSSWebComponent\\GSSWebComponent.csproj'
-        // Website folder inside gss-root (not a Git URL). Used by copy + zip.
+        // Same as DevOpsTool appsettings GSSWeb (Web Forms):
+        //   projectPath = WebV3\gssweb\gssweb.sln
+        //   website     = WebV3\gssweb\gssweb  (aspx / Bin next to the .sln)
+        PROJECT_REL          = 'WebV3\\gssweb\\gssweb.sln'
         SITE_REL             = 'WebV3\\gssweb\\gssweb'
         ARTIFACT_ZIP         = 'gssweb-iis.zip'
         ARTIFACTORY_REPO     = 'eir-1369-snapshot'
@@ -136,13 +153,20 @@ pipeline {
                       exit /b 1
                     )
                     echo Using MSBUILD=%MSBUILD%
+                    echo Using PROJECT_REL=%PROJECT_REL%
                     echo Using SITE_REL=%SITE_REL%
+                    if not exist "%PROJECT_REL%" (
+                      echo ERROR: solution missing: %PROJECT_REL%
+                      echo DevOpsTool projectPath is WebV3\gssweb\gssweb.sln inside gss-root.git
+                      exit /b 1
+                    )
                     if not exist "%SITE_REL%" (
                       echo ERROR: website folder missing: %SITE_REL%
-                      echo Clone is gss-root.git. SITE_REL is the folder inside that repo, not a Git URL.
+                      echo Clone is gss-root.git. SITE_REL is the folder next to the .sln, not a Git URL.
                       exit /b 1
                     )
                     if not exist "%SITE_REL%\\Bin" mkdir "%SITE_REL%\\Bin"
+                    if exist "WebV3\\gssweb\\PrecompiledWeb" rmdir /s /q "WebV3\\gssweb\\PrecompiledWeb"
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name=%SONAR_BRANCH% /d:sonar.exclusions="**/packages/**,**/PrecompiledWeb/**,**/Crystal Reports Backup Files/**,**/*.rptproj,**/*.vdproj"
 
@@ -157,6 +181,10 @@ pipeline {
                       echo ERROR: GSSWebComponent.dll not found after MSBuild
                       exit /b 1
                     )
+
+                    echo Publishing %PROJECT_REL% FolderProfile (same as DevOpsTool GSSWeb buildCommand)
+                    "%MSBUILD%" "%PROJECT_REL%" /p:Configuration=Release /p:DeployOnBuild=true /p:PublishProfile=FolderProfile /ignoreprojectextensions:.rptproj;.vdproj /v:m
+                    if errorlevel 1 exit /b 1
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
                 '''
@@ -175,10 +203,15 @@ pipeline {
                               exit /b 1
                             )
 
+                            set "ZIP_SRC=%SITE_REL%"
+                            if exist "WebV3\\gssweb\\PrecompiledWeb\\GSSWeb" set "ZIP_SRC=WebV3\\gssweb\\PrecompiledWeb\\GSSWeb"
+                            if exist "WebV3\\gssweb\\PrecompiledWeb\\gssweb" set "ZIP_SRC=WebV3\\gssweb\\PrecompiledWeb\\gssweb"
+                            echo Zipping %ZIP_SRC%
+
                             if exist "%ARTIFACT_ZIP%" del /f /q "%ARTIFACT_ZIP%"
-                            7za a "%ARTIFACT_ZIP%" "%SITE_REL%\\*" -xr!.git -xr!packages
+                            7za a "%ARTIFACT_ZIP%" "%ZIP_SRC%\\*" -xr!.git -xr!packages
                             if errorlevel 1 (
-                              powershell -NoProfile -Command "Compress-Archive -Path ($env:SITE_REL + '\\*') -DestinationPath $env:ARTIFACT_ZIP -Force"
+                              powershell -NoProfile -Command "Compress-Archive -Path '%ZIP_SRC%\\*' -DestinationPath $env:ARTIFACT_ZIP -Force"
                             )
                             if not exist "%ARTIFACT_ZIP%" (
                               echo ERROR: %ARTIFACT_ZIP% was not created
@@ -248,8 +281,8 @@ END PASTE
 WHAT GREEN LOOKS LIKE
 ---------------------
   SCM                    clone gss-root branch GSSv9.3S2
-  Sonar scan branch      Using SITE_REL=WebV3\gssweb\gssweb, then begin / MSBuild / end
-  Artifactory            zip %SITE_REL% into gssweb-iis.zip, then jf upload
+  Sonar scan branch      begin → GSSWebComponent → copy DLL → FolderProfile gssweb.sln → end
+  Artifactory            zip PrecompiledWeb (else SITE_REL) into gssweb-iis.zip
   Security Gate Check    security_gate
   Publish test results   skip if no OpenCover (OK)
 
@@ -269,11 +302,18 @@ MSBUILD not found
   Agent has no Visual Studio. Copy the Windows label from a
   sibling GSS * Build job (do not use a Linux Java node).
 
-website folder missing / SITE_REL
-  Console prints Using SITE_REL=... then ERROR: website folder missing.
-  SITE_REL is a folder inside gss-root, not a Git URL.
-  WebV3:  SITE_REL = 'WebV3\\gssweb\\gssweb'
-  WebV4:  SITE_REL = 'WebV4\\gssweb\\gssweb'
+website folder missing / SITE_REL / PROJECT_REL
+  Console prints Using PROJECT_REL=... and Using SITE_REL=...
+  Same as DevOpsTool: projectPath is the .sln, SITE_REL is the website folder.
+  WebV3:  PROJECT_REL = 'WebV3\\gssweb\\gssweb.sln'
+          SITE_REL    = 'WebV3\\gssweb\\gssweb'
+  WebV4:  PROJECT_REL = 'WebV4\\gssweb\\gssweb.sln'
+          SITE_REL    = 'WebV4\\gssweb\\gssweb'
+
+MSB4226 / SSRSReports.rptproj
+  The sln FolderProfile line must keep:
+    /ignoreprojectextensions:.rptproj;.vdproj
+  Do not add devenv / GSSWebWebsiteInstaller.vdproj in this job.
 
 SonarScanner.MSBuild.exe
   The Jenkins tool name must be exactly:
