@@ -1,8 +1,10 @@
 // GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC3.txt
-// Do NOT paste PASTE-CLASSIC2.txt, PASTE-CLASSIC.txt, or PASTE-BUILD20.txt.
-// SONAR_KEY stays 1369:GSS-Web. Display name is 1369 - GSS-Web (not WebService).
+// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC4.txt
+// Do NOT paste PASTE-CLASSIC3.txt or older.
+// Environment (same as classic Freestyle Bindings):
+//   SONAR_TOKEN  <- Secret text "Sonar Authentication"
+//   ART_USER / ART_PASS <- username/password deploy1369
 //
 // Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1
@@ -29,8 +31,7 @@ pipeline {
     }
 
     environment {
-        sonar_secret           = credentials('sonar_api_key')
-        SONAR_TOKEN            = "${sonar_secret}"
+        SONAR_TOKEN            = credentials('Sonar Authentication')
         STATUS_NOTIFY          = 'devi.s.lam@usps.gov'
         GIT_URL                = 'https://github.usps.gov/appdev/gss-web-1'
         JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ')
