@@ -1,0 +1,289 @@
+================================================================================
+GSSWEB JENKINS — PASTE THIS FILE (CLASSIC7)
+File: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC7.txt
+
+Use THIS file. Do not paste CLASSIC6.
+
+WHY BUILD #29 FAILED
+--------------------
+Artifactory credential worked. Then:
+
+  ERROR: no DLLs to zip
+  script returned exit code 1
+  Security Gate skipped
+
+The log listed DLLs that were already on disk:
+
+  Web\\installers\\...\\bin\\Release\\WebInstallerClassLibrary.dll
+  WebV3\\gssweb\\gssweb\\Bin\\wnvhtmltopdf.dll
+
+CLASSIC6 findstr did not copy them (regex ate backslashes; WebV3 Bin
+was not Web\\gssweb\\bin). CLASSIC7 copies every DLL under a bin
+folder except obj, packages, and ref.
+
+Still pick ARTIFACTORY_CREDENTIAL on Build with Parameters.
+
+HOW TO PASTE
+------------
+1. Open THIS file.
+2. Copy START PASTE through END PASTE.
+3. Jenkins → GSSWeb Build Pipeline → Configure → Pipeline.
+4. Delete the whole Script box. Paste.
+5. Groovy Sandbox CHECKED. Save.
+6. Build with Parameters. SONAR_KEY=1369:GSS-Web.
+   ARTIFACTORY_CREDENTIAL = classic Artifactory entry.
+7. Look for HARVESTED= and ZIP_OK in the log.
+================================================================================
+
+
+START PASTE
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    parameters {
+        string(name: 'SONAR_KEY', defaultValue: '1369:GSS-Web', description: '')
+        string(name: 'SONAR_PROJECTNAME', defaultValue: '1369 - GSS-Web', description: '')
+        string(name: 'SONAR_BRANCH', defaultValue: 'main', description: '')
+        string(name: 'RELEASE', defaultValue: '1.0', description: '')
+        credentials(
+            name: 'ARTIFACTORY_CREDENTIAL',
+            description: 'Classic job Environment binding. Dropdown shows deploy1369/***** (1369 - Artifactory). deploy1369 is the username, not the Jenkins ID.',
+            defaultValue: '',
+            credentialType: 'com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl',
+            required: true
+        )
+    }
+
+    environment {
+        SONAR_TOKEN            = credentials('sonar_api_key')
+        STATUS_NOTIFY          = 'devi.s.lam@usps.gov'
+        GIT_URL                = 'https://github.usps.gov/appdev/gss-web-1'
+        JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL    = "${BUILD_URL}"
+        MSBUILD_SCANNER_HOME   = tool 'SonarScanner for .NET Framework Default'
+        SLN_REL                = 'Web\\gssweb\\gssweb.sln'
+        BIN_REL                = 'Web\\gssweb\\bin'
+        ARTIFACTORY_REPO       = 'eir-1369-snapshot'
+    }
+
+    tools {
+        jdk 'OpenJDK 21'
+    }
+
+    stages {
+        stage('SCM') {
+            steps {
+                git(url: "${GIT_URL}", branch: "${params.SONAR_BRANCH}", credentialsId: 'GitHubRead')
+            }
+        }
+
+        stage('Sonar scan branch') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                bat '''
+                    @echo off
+                    echo Searching for MSBuild 17 on this agent
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" (
+                      for /f "usebackq delims=" %%M in (`"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%M"
+                    )
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe"
+                    if not defined MSBUILD (
+                      echo ERROR: MSBuild 17 was not found
+                      exit /b 1
+                    )
+                    echo Using MSBUILD=%MSBUILD%
+
+                    set "SLN=%SLN_REL%"
+                    if not exist "%SLN%" (
+                      for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do if not defined SLN_FOUND (
+                        set "SLN=%%P"
+                        set "SLN_FOUND=1"
+                      )
+                    )
+                    if not exist "%SLN%" (
+                      echo ERROR: gssweb.sln not found. This job clones gss-web-1.
+                      dir /b
+                      exit /b 1
+                    )
+                    echo Using SLN=%SLN%
+
+                    set "SITEBIN=%BIN_REL%"
+                    for %%I in ("%SLN%") do set "SLN_DIR=%%~dpI"
+                    if not exist "%SITEBIN%" if exist "%SLN_DIR%bin" set "SITEBIN=%SLN_DIR%bin"
+                    if not exist "%SITEBIN%" if exist "%SLN_DIR%gssweb\\bin" set "SITEBIN=%SLN_DIR%gssweb\\bin"
+                    echo Using SITEBIN=%SITEBIN%
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name="%SONAR_BRANCH%" /d:sonar.exclusions="**/dojo/**,**jQuery*.js,**/packages/**"
+                    if errorlevel 1 (
+                      echo ERROR: sonar begin failed
+                      exit /b 1
+                    )
+
+                    echo Restore packages (same as classic MSBuild -t:restore)
+                    "%MSBUILD%" "%SLN%" -p:RestorePackagesConfig=true -t:restore /v:m
+                    if errorlevel 1 (
+                      echo ERROR: NuGet restore failed
+                      exit /b 1
+                    )
+
+                    echo Build solution. RSPEC Sxxxx lines are Sonar warnings, not job failures.
+                    "%MSBUILD%" "%SLN%" /t:Build /p:Configuration=Release /p:RestorePackagesConfig=true /p:TreatWarningsAsErrors=false /ignoreprojectextensions:.rptproj;.vdproj /v:m /clp:"ErrorsOnly;Summary" /fl /flp:"logfile=msbuild-errors.log;errorsonly"
+                    if errorlevel 1 (
+                      set BUILD_RC=1
+                    ) else (
+                      set BUILD_RC=0
+                    )
+                    echo MSBUILD_BUILD_RC=%BUILD_RC%
+                    if exist msbuild-errors.log (
+                      echo ===== MSBuild : error lines only. Ignore warning Sxxxx =====
+                      findstr /c:": error " msbuild-errors.log
+                      if errorlevel 1 echo No MSBuild colon-error lines in msbuild-errors.log
+                    )
+                    if "%BUILD_RC%"=="1" (
+                      echo WARN: MSBuild exited 1. Classic Freestyle only ran -t:restore then zipped bin.
+                      echo WARN: Artifactory will still run if website bin has DLLs.
+                    )
+
+                    echo Sonar end
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                    if errorlevel 1 (
+                      echo WARN: sonar end exited non-zero. Continuing to Artifactory.
+                    )
+
+                    echo Sonar stage finished. Pipeline continues to Artifactory.
+                '''
+            }
+        }
+
+        stage('Artifactory') {
+            steps {
+                script {
+                    def credId = "${params.ARTIFACTORY_CREDENTIAL}".trim()
+                    if (!credId) {
+                        error('Select ARTIFACTORY_CREDENTIAL on Build with Parameters. Pick the same entry as the classic job (deploy1369/***** (1369 - Artifactory)). deploy1369 is the username, not the Jenkins credential ID.')
+                    }
+                    echo "Artifactory Jenkins credential ID: ${credId}"
+                    withCredentials([usernamePassword(credentialsId: credId, usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                    bat '''
+                        @echo off
+                        echo === Artifactory start ===
+                        echo CD=%CD%
+                        echo BIN_REL=%BIN_REL%
+
+                        set "STAGE=artifact-stage"
+                        if exist "%STAGE%" rmdir /s /q "%STAGE%"
+                        mkdir "%STAGE%"
+
+                        if exist "Web\\gssweb\\bin" (
+                          echo Copying Web/gssweb/bin
+                          xcopy /y /e /i "Web\\gssweb\\bin\\*" "%STAGE%\\"
+                        )
+                        if exist "WebV3\\gssweb\\gssweb\\Bin" (
+                          echo Copying WebV3/gssweb/gssweb/Bin
+                          xcopy /y /e /i "WebV3\\gssweb\\gssweb\\Bin\\*" "%STAGE%\\"
+                        )
+                        if exist "WebV3\\gssweb\\bin" (
+                          echo Copying WebV3/gssweb/bin
+                          xcopy /y /e /i "WebV3\\gssweb\\bin\\*" "%STAGE%\\"
+                        )
+
+                        echo Harvesting DLLs under bin, skip obj packages ref
+                        powershell -NoProfile -Command "$dst=$env:STAGE; $n=0; Get-ChildItem -Recurse -File -Filter *.dll | ForEach-Object { $p=$_.FullName.ToLower(); if ($p.Contains('\\obj\\')) { return }; if ($p.Contains('\\packages\\')) { return }; if ($p.Contains('\\ref\\')) { return }; if (-not $p.Contains('\\bin\\')) { return }; Copy-Item -LiteralPath $_.FullName -Destination $dst -Force; Write-Host ('COPY ' + $_.FullName); $n=$n+1 }; Write-Host ('HARVESTED=' + $n)"
+
+                        echo Staging folder:
+                        dir /b "%STAGE%"
+                        dir /b "%STAGE%\\*.dll" 2>nul
+                        if errorlevel 1 (
+                          echo ERROR: no DLLs in artifact-stage
+                          dir /s /b *.dll
+                          exit /b 1
+                        )
+
+                        if not exist bin mkdir bin
+                        set "ZIP=bin\\gssweb_%RELEASE%.zip"
+                        if exist "%ZIP%" del /f /q "%ZIP%"
+                        echo Zipping %STAGE% to %ZIP%
+                        7za a "%ZIP%" "%STAGE%\\*"
+                        if errorlevel 1 (
+                          powershell -NoProfile -Command "Compress-Archive -Path (Join-Path $env:STAGE '*') -DestinationPath $env:ZIP -Force"
+                        )
+                        if not exist "%ZIP%" (
+                          echo ERROR: zip was not created
+                          exit /b 1
+                        )
+                        echo ZIP_OK %ZIP%
+
+                        where jf
+                        jf --version
+                        if errorlevel 1 (
+                          echo ERROR: jf CLI not on PATH
+                          exit /b 1
+                        )
+                        jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                        jf rt ping --server-id=artifactory
+                        echo Upload to Artifactory
+                        jf rt upload "%ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                        jf rt build-publish
+                        echo === Artifactory done ===
+                    '''
+                    }
+                }
+            }
+        }
+
+        stage('Security Gate Check') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                script {
+                    def credId = "${params.ARTIFACTORY_CREDENTIAL}".trim()
+                    if (!credId) {
+                        error('Select ARTIFACTORY_CREDENTIAL on Build with Parameters.')
+                    }
+                    withCredentials([usernamePassword(credentialsId: credId, usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            security_gate
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: '*.zip, bin/*.zip, msbuild-errors.log', fingerprint: true, allowEmptyArchive: true
+        }
+        success {
+            echo 'The Pipeline has run successfully.'
+        }
+        failure {
+            echo 'The Pipeline has failed, sending email notification.'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "GSSWeb pipeline failed. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================
+
+
+ARTIFACTS
+---------
+Jenkins: bin/gssweb_<RELEASE>.zip
+Artifactory: eir-1369-snapshot / gov/usps/eir1369/gssweb / <RELEASE>-SNAPSHOT
+
+
+================================================================================
+END
+================================================================================

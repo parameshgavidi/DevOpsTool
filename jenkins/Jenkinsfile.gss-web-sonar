@@ -1,11 +1,11 @@
 // GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC6.txt
-// Do NOT paste CLASSIC5.txt.
-// Build #27: ERROR Could not find credentials entry with ID 'deploy1369'
-// deploy1369 is the Artifactory USERNAME (classic dropdown
-//   deploy1369/***** (1369 - Artifactory)), not the Jenkins credential ID.
-// CLASSIC6: pick that credential on Build with Parameters.
+// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC7.txt
+// Do NOT paste CLASSIC6.txt.
+// Build #29: Artifactory credential worked, then
+//   ERROR: no DLLs to zip
+// findstr skipped WebInstallerClassLibrary\\bin\\Release and WebV3\\...\\Bin.
+// CLASSIC7 copies any *\\bin\\*.dll except obj, packages, ref.
 //
 // Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1
@@ -162,29 +162,26 @@ pipeline {
                         mkdir "%STAGE%"
 
                         if exist "Web\\gssweb\\bin" (
-                          echo Copying Web/gssweb/bin into stage
+                          echo Copying Web/gssweb/bin
                           xcopy /y /e /i "Web\\gssweb\\bin\\*" "%STAGE%\\"
-                        ) else (
-                          echo Web/gssweb/bin is missing
+                        )
+                        if exist "WebV3\\gssweb\\gssweb\\Bin" (
+                          echo Copying WebV3/gssweb/gssweb/Bin
+                          xcopy /y /e /i "WebV3\\gssweb\\gssweb\\Bin\\*" "%STAGE%\\"
+                        )
+                        if exist "WebV3\\gssweb\\bin" (
+                          echo Copying WebV3/gssweb/bin
+                          xcopy /y /e /i "WebV3\\gssweb\\bin\\*" "%STAGE%\\"
                         )
 
-                        echo Harvesting bin/Release DLLs, skipping obj
-                        for /f "delims=" %%F in ('dir /s /b *.dll 2^>nul') do (
-                          echo %%F | findstr /i /c:"\\obj\\" >nul
-                          if errorlevel 1 (
-                            echo %%F | findstr /i /c:"\\bin\\Release\\" >nul
-                            if not errorlevel 1 (
-                              echo COPY %%F
-                              copy /y "%%F" "%STAGE%\\" >nul
-                            )
-                          )
-                        )
+                        echo Harvesting DLLs under bin, skip obj packages ref
+                        powershell -NoProfile -Command "$dst=$env:STAGE; $n=0; Get-ChildItem -Recurse -File -Filter *.dll | ForEach-Object { $p=$_.FullName.ToLower(); if ($p.Contains('\\obj\\')) { return }; if ($p.Contains('\\packages\\')) { return }; if ($p.Contains('\\ref\\')) { return }; if (-not $p.Contains('\\bin\\')) { return }; Copy-Item -LiteralPath $_.FullName -Destination $dst -Force; Write-Host ('COPY ' + $_.FullName); $n=$n+1 }; Write-Host ('HARVESTED=' + $n)"
 
                         echo Staging folder:
                         dir /b "%STAGE%"
                         dir /b "%STAGE%\\*.dll" 2>nul
                         if errorlevel 1 (
-                          echo ERROR: no DLLs to zip
+                          echo ERROR: no DLLs in artifact-stage
                           dir /s /b *.dll
                           exit /b 1
                         )
