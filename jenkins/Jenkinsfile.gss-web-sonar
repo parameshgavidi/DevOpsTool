@@ -1,10 +1,10 @@
 // GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC4.txt
-// Do NOT paste PASTE-CLASSIC3.txt or older.
-// Environment (same as classic Freestyle Bindings):
-//   SONAR_TOKEN  <- Secret text "Sonar Authentication"
-//   ART_USER / ART_PASS <- username/password deploy1369
+// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC5.txt
+// Do NOT paste PASTE-CLASSIC3.txt or CLASSIC4.txt.
+// Build #26: Sonar succeeded (CLASSIC3, sonar_api_key). Artifactory failed in 406ms.
+// CLASSIC5: keep sonar_api_key, drop withFolderProperties, zip website bin
+// plus harvested bin\\Release DLLs.
 //
 // Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1
@@ -31,7 +31,7 @@ pipeline {
     }
 
     environment {
-        SONAR_TOKEN            = credentials('Sonar Authentication')
+        SONAR_TOKEN            = credentials('sonar_api_key')
         STATUS_NOTIFY          = 'devi.s.lam@usps.gov'
         GIT_URL                = 'https://github.usps.gov/appdev/gss-web-1'
         JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ')
@@ -136,47 +136,72 @@ pipeline {
 
         stage('Artifactory') {
             steps {
-                withFolderProperties {
-                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
-                        bat '''
-                            set "SITEBIN=%BIN_REL%"
-                            if not exist "%SITEBIN%" (
-                              for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do (
-                                for %%I in ("%%P") do if exist "%%~dpIbin" set "SITEBIN=%%~dpIbin"
-                              )
-                            )
-                            if not exist "%SITEBIN%" (
-                              echo ERROR: website bin folder missing
-                              exit /b 1
-                            )
-                            dir /b "%SITEBIN%\\*.dll" 2>nul
-                            if errorlevel 1 (
-                              echo ERROR: no DLLs in %SITEBIN%
-                              dir /b "%SITEBIN%"
-                              exit /b 1
-                            )
+                withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                    bat '''
+                        @echo off
+                        echo === Artifactory start ===
+                        echo CD=%CD%
+                        echo BIN_REL=%BIN_REL%
 
-                            if not exist bin mkdir bin
-                            set "ZIP=bin\\gssweb_%RELEASE%.zip"
-                            if exist "%ZIP%" del /f /q "%ZIP%"
-                            echo Zipping %SITEBIN% to %ZIP%
-                            7za a "%ZIP%" "%SITEBIN%\\*"
-                            if errorlevel 1 (
-                              powershell -NoProfile -Command "Compress-Archive -Path (Join-Path $env:SITEBIN '*') -DestinationPath $env:ZIP -Force"
-                            )
-                            if not exist "%ZIP%" (
-                              echo ERROR: zip was not created
-                              exit /b 1
-                            )
+                        set "STAGE=artifact-stage"
+                        if exist "%STAGE%" rmdir /s /q "%STAGE%"
+                        mkdir "%STAGE%"
 
-                            jf --version
-                            jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
-                            jf rt ping --server-id=artifactory
-                            echo Upload to Artifactory
-                            jf rt upload "%ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
-                            jf rt build-publish
-                        '''
-                    }
+                        if exist "Web\\gssweb\\bin" (
+                          echo Copying Web/gssweb/bin into stage
+                          xcopy /y /e /i "Web\\gssweb\\bin\\*" "%STAGE%\\"
+                        ) else (
+                          echo Web/gssweb/bin is missing
+                        )
+
+                        echo Harvesting bin/Release DLLs, skipping obj
+                        for /f "delims=" %%F in ('dir /s /b *.dll 2^>nul') do (
+                          echo %%F | findstr /i /c:"\\obj\\" >nul
+                          if errorlevel 1 (
+                            echo %%F | findstr /i /c:"\\bin\\Release\\" >nul
+                            if not errorlevel 1 (
+                              echo COPY %%F
+                              copy /y "%%F" "%STAGE%\\" >nul
+                            )
+                          )
+                        )
+
+                        echo Staging folder:
+                        dir /b "%STAGE%"
+                        dir /b "%STAGE%\\*.dll" 2>nul
+                        if errorlevel 1 (
+                          echo ERROR: no DLLs to zip
+                          dir /s /b *.dll
+                          exit /b 1
+                        )
+
+                        if not exist bin mkdir bin
+                        set "ZIP=bin\\gssweb_%RELEASE%.zip"
+                        if exist "%ZIP%" del /f /q "%ZIP%"
+                        echo Zipping %STAGE% to %ZIP%
+                        7za a "%ZIP%" "%STAGE%\\*"
+                        if errorlevel 1 (
+                          powershell -NoProfile -Command "Compress-Archive -Path (Join-Path $env:STAGE '*') -DestinationPath $env:ZIP -Force"
+                        )
+                        if not exist "%ZIP%" (
+                          echo ERROR: zip was not created
+                          exit /b 1
+                        )
+                        echo ZIP_OK %ZIP%
+
+                        where jf
+                        jf --version
+                        if errorlevel 1 (
+                          echo ERROR: jf CLI not on PATH
+                          exit /b 1
+                        )
+                        jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                        jf rt ping --server-id=artifactory
+                        echo Upload to Artifactory
+                        jf rt upload "%ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                        jf rt build-publish
+                        echo === Artifactory done ===
+                    '''
                 }
             }
         }
@@ -186,12 +211,10 @@ pipeline {
                 not { changeRequest() }
             }
             steps {
-                withFolderProperties {
-                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
-                        bat '''
-                            security_gate
-                        '''
-                    }
+                withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                    bat '''
+                        security_gate
+                    '''
                 }
             }
         }
