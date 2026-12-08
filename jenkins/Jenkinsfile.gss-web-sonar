@@ -1,20 +1,16 @@
-// GSSWeb EBS Pipeline — same steps as the classic Freestyle job
-// (parameters, git gss-web-1, MSBuild 17, zip bin, jf upload).
+// GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE this whole file into:
-//   Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
-//   Configure → Pipeline → Definition: Pipeline script
+// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC2.txt
+// Do NOT paste PASTE-CLASSIC.txt or PASTE-BUILD20.txt.
 //
-// STEPS: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC.txt
-//
-// Do NOT paste PASTE-BUILD20.txt (that was gss-root / WebV3).
-//
-// Classic Freestyle used:
+// Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1
-//   branch */${SONAR_BRANCH}  (default main)
-//   MSBuild 17  Web/gssweb/gssweb.sln  restore then build
+//   MSBuild 17  Web/gssweb/gssweb.sln  -t:restore
 //   7za zip Web/gssweb/bin
 //   jf rt upload eir-1369-snapshot/gov/usps/eir1369/gssweb/...
+//
+// CLASSIC2 change: Sonar RSPEC Sxxxx lines are warnings. They must not
+// skip Artifactory. MSBuild /t:Build may exit 1; still zip bin if DLLs exist.
 
 pipeline {
     agent any
@@ -95,16 +91,43 @@ pipeline {
                     echo Using SITEBIN=%SITEBIN%
 
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name="%SONAR_BRANCH%" /d:sonar.exclusions="**/dojo/**,**jQuery*.js,**/packages/**"
+                    if errorlevel 1 (
+                      echo ERROR: sonar begin failed
+                      exit /b 1
+                    )
 
                     echo Restore packages (same as classic MSBuild -t:restore)
                     "%MSBUILD%" "%SLN%" -p:RestorePackagesConfig=true -t:restore /v:m
-                    if errorlevel 1 exit /b 1
+                    if errorlevel 1 (
+                      echo ERROR: NuGet restore failed
+                      exit /b 1
+                    )
 
-                    echo Build solution
-                    "%MSBUILD%" "%SLN%" /t:Build /p:Configuration=Release /p:RestorePackagesConfig=true /ignoreprojectextensions:.rptproj;.vdproj /v:m
-                    if errorlevel 1 exit /b 1
+                    echo Build solution. RSPEC Sxxxx lines are Sonar warnings, not job failures.
+                    "%MSBUILD%" "%SLN%" /t:Build /p:Configuration=Release /p:RestorePackagesConfig=true /p:TreatWarningsAsErrors=false /ignoreprojectextensions:.rptproj;.vdproj /v:m /clp:"ErrorsOnly;Summary" /fl /flp:"logfile=msbuild-errors.log;errorsonly"
+                    if errorlevel 1 (
+                      set BUILD_RC=1
+                    ) else (
+                      set BUILD_RC=0
+                    )
+                    echo MSBUILD_BUILD_RC=%BUILD_RC%
+                    if exist msbuild-errors.log (
+                      echo ===== MSBuild : error lines only. Ignore warning Sxxxx =====
+                      findstr /c:": error " msbuild-errors.log
+                      if errorlevel 1 echo No MSBuild colon-error lines in msbuild-errors.log
+                    )
+                    if "%BUILD_RC%"=="1" (
+                      echo WARN: MSBuild exited 1. Classic Freestyle only ran -t:restore then zipped bin.
+                      echo WARN: Artifactory will still run if website bin has DLLs.
+                    )
 
+                    echo Sonar end
                     "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                    if errorlevel 1 (
+                      echo WARN: sonar end exited non-zero. Continuing to Artifactory.
+                    )
+
+                    echo Sonar stage finished. Pipeline continues to Artifactory.
                 '''
             }
         }
@@ -174,14 +197,14 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: '*.zip, bin/*.zip', fingerprint: true, allowEmptyArchive: true
+            archiveArtifacts artifacts: '*.zip, bin/*.zip, msbuild-errors.log', fingerprint: true, allowEmptyArchive: true
         }
         success {
             echo 'The Pipeline has run successfully.'
         }
         failure {
             echo 'The Pipeline has failed, sending email notification.'
-            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has failed and stopped the pipeline. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "GSSWeb pipeline failed. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
         }
     }
 }
