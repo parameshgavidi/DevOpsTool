@@ -1,0 +1,221 @@
+================================================================================
+GSSWEB JENKINS — PASTE THIS FILE (CLASSIC JOB AS PIPELINE)
+File: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC.txt
+
+Use THIS file. Do not paste PASTE-BUILD20.txt.
+
+BUILD20 cloned gss-root / WebV3. Your working classic Freestyle job is:
+
+  Git:     https://github.usps.gov/appdev/gss-web-1
+  Branch:  main  (parameter SONAR_BRANCH)
+  SLN:     Web/gssweb/gssweb.sln
+  Zip:     Web/gssweb/bin
+  Upload:  eir-1369-snapshot/gov/usps/eir1369/gssweb/<RELEASE>-SNAPSHOT/gssweb-<RELEASE>-SNAPSHOT.zip
+
+This Pipeline is those same steps (plus MSBuild build after restore).
+
+Parameters (same as classic):
+  SONAR_KEY          1369:GSS-Web
+  SONAR_PROJECTNAME  1369 - GSS-WebService
+  SONAR_BRANCH       main
+  RELEASE            1.0
+
+Job:
+  Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
+
+HOW TO PASTE
+------------
+1. Open THIS file.
+2. Copy START PASTE through END PASTE.
+3. Jenkins → GSSWeb Build Pipeline → Configure → Pipeline.
+4. Delete the whole Script box. Paste.
+5. Groovy Sandbox CHECKED. Save.
+6. Build with Parameters (or Build Now). Use branch main unless you change it.
+================================================================================
+
+
+START PASTE
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    parameters {
+        string(name: 'SONAR_KEY', defaultValue: '1369:GSS-Web', description: '')
+        string(name: 'SONAR_PROJECTNAME', defaultValue: '1369 - GSS-WebService', description: '')
+        string(name: 'SONAR_BRANCH', defaultValue: 'main', description: '')
+        string(name: 'RELEASE', defaultValue: '1.0', description: '')
+    }
+
+    environment {
+        sonar_secret           = credentials('sonar_api_key')
+        SONAR_TOKEN            = "${sonar_secret}"
+        STATUS_NOTIFY          = 'devi.s.lam@usps.gov'
+        GIT_URL                = 'https://github.usps.gov/appdev/gss-web-1'
+        JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL    = "${BUILD_URL}"
+        MSBUILD_SCANNER_HOME   = tool 'SonarScanner for .NET Framework Default'
+        SLN_REL                = 'Web\\gssweb\\gssweb.sln'
+        BIN_REL                = 'Web\\gssweb\\bin'
+        ARTIFACTORY_REPO       = 'eir-1369-snapshot'
+    }
+
+    tools {
+        jdk 'OpenJDK 21'
+    }
+
+    stages {
+        stage('SCM') {
+            steps {
+                git(url: "${GIT_URL}", branch: "${params.SONAR_BRANCH}", credentialsId: 'GitHubRead')
+            }
+        }
+
+        stage('Sonar scan branch') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                bat '''
+                    @echo off
+                    echo Searching for MSBuild 17 on this agent
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" (
+                      for /f "usebackq delims=" %%M in (`"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%M"
+                    )
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe"
+                    if not defined MSBUILD (
+                      echo ERROR: MSBuild 17 was not found
+                      exit /b 1
+                    )
+                    echo Using MSBUILD=%MSBUILD%
+
+                    set "SLN=%SLN_REL%"
+                    if not exist "%SLN%" (
+                      for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do if not defined SLN_FOUND (
+                        set "SLN=%%P"
+                        set "SLN_FOUND=1"
+                      )
+                    )
+                    if not exist "%SLN%" (
+                      echo ERROR: gssweb.sln not found. This job clones gss-web-1.
+                      dir /b
+                      exit /b 1
+                    )
+                    echo Using SLN=%SLN%
+
+                    set "SITEBIN=%BIN_REL%"
+                    for %%I in ("%SLN%") do set "SLN_DIR=%%~dpI"
+                    if not exist "%SITEBIN%" if exist "%SLN_DIR%bin" set "SITEBIN=%SLN_DIR%bin"
+                    if not exist "%SITEBIN%" if exist "%SLN_DIR%gssweb\\bin" set "SITEBIN=%SLN_DIR%gssweb\\bin"
+                    echo Using SITEBIN=%SITEBIN%
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" begin /k:"%SONAR_KEY%" /n:"%SONAR_PROJECTNAME%" /v:"%RELEASE%" /d:sonar.host.url="https://sonar.usps.gov" /d:sonar.token="%SONAR_TOKEN%" /d:sonar.branch.name="%SONAR_BRANCH%" /d:sonar.exclusions="**/dojo/**,**jQuery*.js,**/packages/**"
+
+                    echo Restore packages (same as classic MSBuild -t:restore)
+                    "%MSBUILD%" "%SLN%" -p:RestorePackagesConfig=true -t:restore /v:m
+                    if errorlevel 1 exit /b 1
+
+                    echo Build solution
+                    "%MSBUILD%" "%SLN%" /t:Build /p:Configuration=Release /p:RestorePackagesConfig=true /ignoreprojectextensions:.rptproj;.vdproj /v:m
+                    if errorlevel 1 exit /b 1
+
+                    "%MSBUILD_SCANNER_HOME%\\SonarScanner.MSBuild.exe" end /d:sonar.token="%SONAR_TOKEN%"
+                '''
+            }
+        }
+
+        stage('Artifactory') {
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            set "SITEBIN=%BIN_REL%"
+                            if not exist "%SITEBIN%" (
+                              for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do (
+                                for %%I in ("%%P") do if exist "%%~dpIbin" set "SITEBIN=%%~dpIbin"
+                              )
+                            )
+                            if not exist "%SITEBIN%" (
+                              echo ERROR: website bin folder missing
+                              exit /b 1
+                            )
+                            dir /b "%SITEBIN%\\*.dll" 2>nul
+                            if errorlevel 1 (
+                              echo ERROR: no DLLs in %SITEBIN%
+                              dir /b "%SITEBIN%"
+                              exit /b 1
+                            )
+
+                            if not exist bin mkdir bin
+                            set "ZIP=bin\\gssweb_%RELEASE%.zip"
+                            if exist "%ZIP%" del /f /q "%ZIP%"
+                            echo Zipping %SITEBIN% to %ZIP%
+                            7za a "%ZIP%" "%SITEBIN%\\*"
+                            if errorlevel 1 (
+                              powershell -NoProfile -Command "Compress-Archive -Path (Join-Path $env:SITEBIN '*') -DestinationPath $env:ZIP -Force"
+                            )
+                            if not exist "%ZIP%" (
+                              echo ERROR: zip was not created
+                              exit /b 1
+                            )
+
+                            jf --version
+                            jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                            jf rt ping --server-id=artifactory
+                            echo Upload to Artifactory
+                            jf rt upload "%ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+                            jf rt build-publish
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Security Gate Check') {
+            when {
+                not { changeRequest() }
+            }
+            steps {
+                withFolderProperties {
+                    withCredentials([usernamePassword(credentialsId: 'deploy1369', usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat '''
+                            security_gate
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: '*.zip, bin/*.zip', fingerprint: true, allowEmptyArchive: true
+        }
+        success {
+            echo 'The Pipeline has run successfully.'
+        }
+        failure {
+            echo 'The Pipeline has failed, sending email notification.'
+            mail to: "${STATUS_NOTIFY}", cc: '', bcc: '', subject: "Failed job ${env.JOB_NAME}, build number ${env.BUILD_NUMBER}", body: "Security Gate has failed and stopped the pipeline. ${env.JOB_URL}", charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================
+
+
+ARTIFACTS
+---------
+Jenkins build page → Artifacts: bin/gssweb_<RELEASE>.zip
+Artifactory: eir-1369-snapshot / gov/usps/eir1369/gssweb / <RELEASE>-SNAPSHOT
+
+
+================================================================================
+END
+================================================================================
