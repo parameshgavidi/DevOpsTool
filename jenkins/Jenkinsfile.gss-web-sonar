@@ -1,7 +1,8 @@
 // GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC2.txt
-// Do NOT paste PASTE-CLASSIC.txt or PASTE-BUILD20.txt.
+// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC3.txt
+// Do NOT paste PASTE-CLASSIC2.txt, PASTE-CLASSIC.txt, or PASTE-BUILD20.txt.
+// SONAR_KEY stays 1369:GSS-Web. Display name is 1369 - GSS-Web (not WebService).
 //
 // Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1
@@ -22,7 +23,7 @@ pipeline {
 
     parameters {
         string(name: 'SONAR_KEY', defaultValue: '1369:GSS-Web', description: '')
-        string(name: 'SONAR_PROJECTNAME', defaultValue: '1369 - GSS-WebService', description: '')
+        string(name: 'SONAR_PROJECTNAME', defaultValue: '1369 - GSS-Web', description: '')
         string(name: 'SONAR_BRANCH', defaultValue: 'main', description: '')
         string(name: 'RELEASE', defaultValue: '1.0', description: '')
     }
