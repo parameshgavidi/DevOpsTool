@@ -1,0 +1,238 @@
+================================================================================
+MAINTEST CALLS TEST1 AND TEST2
+File: docs/fixes/JENKINS-MAINTEST-TEST1-TEST2-PASTE.txt
+
+Three small Pipeline jobs. MainTest starts Test1 and Test2 with "build job".
+Both child jobs run at the same time (parallel).
+
+  Folder:    Applications / 1369 - GSS / Build
+  Test1:     Test1
+  Test2:     Test2
+  MainTest:  MainTest
+
+Do not paste CLASSIC8 or the earlier Caller/Called scripts into these jobs.
+
+
+CREATE TEST1 FIRST
+------------------
+1. Jenkins → Applications → 1369 - GSS → Build → New Item.
+2. Name: Test1
+   Type: Pipeline. OK.
+3. Pipeline → Definition: Pipeline script.
+4. Paste START PASTE TEST1 through END PASTE TEST1.
+5. Groovy Sandbox CHECKED. Save.
+
+
+CREATE TEST2
+------------
+1. Same folder → New Item.
+2. Name: Test2
+   Type: Pipeline. OK.
+3. Paste START PASTE TEST2 through END PASTE TEST2.
+4. Groovy Sandbox CHECKED. Save.
+
+
+CREATE MAINTEST
+---------------
+1. Same folder → New Item.
+2. Name: MainTest
+   Type: Pipeline. OK.
+3. Paste START PASTE MAINTEST through END PASTE MAINTEST.
+4. Groovy Sandbox CHECKED. Save.
+
+
+RUN THE TEST
+------------
+1. Open MainTest → Build with Parameters.
+2. TEST1_JOB = app/1369/Build/Test1
+3. TEST2_JOB = app/1369/Build/Test2
+   (if all three jobs are in the same folder, Test1 and Test2 also work)
+4. MESSAGE = hello from MainTest
+5. WAIT_FOR_DOWNSTREAM = checked
+6. Build.
+
+Expect:
+  MainTest  → green
+  Test1     → a new build starts by itself, console shows CALLED_BY=...MainTest...
+  Test2     → a new build starts by itself, console shows CALLED_BY=...MainTest...
+  MainTest console shows Test1 and Test2 build numbers and result=SUCCESS
+
+If MainTest is NOT_FOUND:
+  the TEST1_JOB or TEST2_JOB name is wrong. Copy the full name from the
+  Test1 / Test2 job page (Full project name).
+================================================================================
+
+
+START PASTE TEST1
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'MESSAGE', defaultValue: 'hello from MainTest', description: '')
+        string(name: 'CALLED_BY', defaultValue: 'manual', description: '')
+    }
+
+    stages {
+        stage('Run as Test1') {
+            steps {
+                echo 'This pipeline is Test1.'
+                echo "CALLED_BY=${params.CALLED_BY}"
+                echo "MESSAGE=${params.MESSAGE}"
+                echo "JOB_NAME=${env.JOB_NAME} BUILD_NUMBER=${env.BUILD_NUMBER}"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Test1 finished SUCCESS.'
+        }
+        failure {
+            echo 'Test1 finished FAILURE.'
+        }
+    }
+}
+================================================================================
+END PASTE TEST1
+================================================================================
+
+
+START PASTE TEST2
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'MESSAGE', defaultValue: 'hello from MainTest', description: '')
+        string(name: 'CALLED_BY', defaultValue: 'manual', description: '')
+    }
+
+    stages {
+        stage('Run as Test2') {
+            steps {
+                echo 'This pipeline is Test2.'
+                echo "CALLED_BY=${params.CALLED_BY}"
+                echo "MESSAGE=${params.MESSAGE}"
+                echo "JOB_NAME=${env.JOB_NAME} BUILD_NUMBER=${env.BUILD_NUMBER}"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Test2 finished SUCCESS.'
+        }
+        failure {
+            echo 'Test2 finished FAILURE.'
+        }
+    }
+}
+================================================================================
+END PASTE TEST2
+================================================================================
+
+
+START PASTE MAINTEST
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(
+            name: 'TEST1_JOB',
+            defaultValue: 'app/1369/Build/Test1',
+            description: 'Full Jenkins job name of Test1. Same folder can use Test1.'
+        )
+        string(
+            name: 'TEST2_JOB',
+            defaultValue: 'app/1369/Build/Test2',
+            description: 'Full Jenkins job name of Test2. Same folder can use Test2.'
+        )
+        string(name: 'MESSAGE', defaultValue: 'hello from MainTest', description: '')
+        booleanParam(name: 'WAIT_FOR_DOWNSTREAM', defaultValue: true, description: '')
+        booleanParam(name: 'FAIL_MAIN_IF_CHILD_FAILS', defaultValue: true, description: '')
+    }
+
+    stages {
+        stage('Call Test1 and Test2') {
+            parallel {
+                stage('Call Test1') {
+                    steps {
+                        script {
+                            echo "MainTest is calling Test1: ${params.TEST1_JOB}"
+                            def run1 = build(
+                                job: params.TEST1_JOB,
+                                wait: params.WAIT_FOR_DOWNSTREAM,
+                                propagate: params.FAIL_MAIN_IF_CHILD_FAILS,
+                                parameters: [
+                                    string(name: 'MESSAGE', value: "${params.MESSAGE}"),
+                                    string(name: 'CALLED_BY', value: "${env.JOB_NAME} #${env.BUILD_NUMBER}")
+                                ]
+                            )
+                            if (params.WAIT_FOR_DOWNSTREAM) {
+                                echo "Test1 build number=${run1.number}"
+                                echo "Test1 result=${run1.result}"
+                                echo "Test1 url=${run1.absoluteUrl}"
+                            } else {
+                                echo 'Test1 was started without waiting.'
+                            }
+                        }
+                    }
+                }
+                stage('Call Test2') {
+                    steps {
+                        script {
+                            echo "MainTest is calling Test2: ${params.TEST2_JOB}"
+                            def run2 = build(
+                                job: params.TEST2_JOB,
+                                wait: params.WAIT_FOR_DOWNSTREAM,
+                                propagate: params.FAIL_MAIN_IF_CHILD_FAILS,
+                                parameters: [
+                                    string(name: 'MESSAGE', value: "${params.MESSAGE}"),
+                                    string(name: 'CALLED_BY', value: "${env.JOB_NAME} #${env.BUILD_NUMBER}")
+                                ]
+                            )
+                            if (params.WAIT_FOR_DOWNSTREAM) {
+                                echo "Test2 build number=${run2.number}"
+                                echo "Test2 result=${run2.result}"
+                                echo "Test2 url=${run2.absoluteUrl}"
+                            } else {
+                                echo 'Test2 was started without waiting.'
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'MainTest finished SUCCESS. Test1 and Test2 were triggered.'
+        }
+        failure {
+            echo 'MainTest finished FAILURE. Check the Test1 and Test2 consoles.'
+        }
+    }
+}
+================================================================================
+END PASTE MAINTEST
+================================================================================
+
+
+================================================================================
+END
+================================================================================

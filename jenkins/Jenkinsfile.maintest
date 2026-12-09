@@ -1,0 +1,91 @@
+// Parent job for "MainTest calls Test1 and Test2".
+// Job name:  app/1369/Build/MainTest
+// PASTE:     docs/fixes/JENKINS-MAINTEST-TEST1-TEST2-PASTE.txt  (MAINTEST block)
+//
+// Uses Jenkins build job: to start Test1 and Test2 in parallel and wait.
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(
+            name: 'TEST1_JOB',
+            defaultValue: 'app/1369/Build/Test1',
+            description: 'Full Jenkins job name of Test1. Same folder can use Test1.'
+        )
+        string(
+            name: 'TEST2_JOB',
+            defaultValue: 'app/1369/Build/Test2',
+            description: 'Full Jenkins job name of Test2. Same folder can use Test2.'
+        )
+        string(name: 'MESSAGE', defaultValue: 'hello from MainTest', description: '')
+        booleanParam(name: 'WAIT_FOR_DOWNSTREAM', defaultValue: true, description: '')
+        booleanParam(name: 'FAIL_MAIN_IF_CHILD_FAILS', defaultValue: true, description: '')
+    }
+
+    stages {
+        stage('Call Test1 and Test2') {
+            parallel {
+                stage('Call Test1') {
+                    steps {
+                        script {
+                            echo "MainTest is calling Test1: ${params.TEST1_JOB}"
+                            def run1 = build(
+                                job: params.TEST1_JOB,
+                                wait: params.WAIT_FOR_DOWNSTREAM,
+                                propagate: params.FAIL_MAIN_IF_CHILD_FAILS,
+                                parameters: [
+                                    string(name: 'MESSAGE', value: "${params.MESSAGE}"),
+                                    string(name: 'CALLED_BY', value: "${env.JOB_NAME} #${env.BUILD_NUMBER}")
+                                ]
+                            )
+                            if (params.WAIT_FOR_DOWNSTREAM) {
+                                echo "Test1 build number=${run1.number}"
+                                echo "Test1 result=${run1.result}"
+                                echo "Test1 url=${run1.absoluteUrl}"
+                            } else {
+                                echo 'Test1 was started without waiting.'
+                            }
+                        }
+                    }
+                }
+                stage('Call Test2') {
+                    steps {
+                        script {
+                            echo "MainTest is calling Test2: ${params.TEST2_JOB}"
+                            def run2 = build(
+                                job: params.TEST2_JOB,
+                                wait: params.WAIT_FOR_DOWNSTREAM,
+                                propagate: params.FAIL_MAIN_IF_CHILD_FAILS,
+                                parameters: [
+                                    string(name: 'MESSAGE', value: "${params.MESSAGE}"),
+                                    string(name: 'CALLED_BY', value: "${env.JOB_NAME} #${env.BUILD_NUMBER}")
+                                ]
+                            )
+                            if (params.WAIT_FOR_DOWNSTREAM) {
+                                echo "Test2 build number=${run2.number}"
+                                echo "Test2 result=${run2.result}"
+                                echo "Test2 url=${run2.absoluteUrl}"
+                            } else {
+                                echo 'Test2 was started without waiting.'
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'MainTest finished SUCCESS. Test1 and Test2 were triggered.'
+        }
+        failure {
+            echo 'MainTest finished FAILURE. Check the Test1 and Test2 consoles.'
+        }
+    }
+}

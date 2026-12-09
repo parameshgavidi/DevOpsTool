@@ -1,0 +1,36 @@
+// Child job for "MainTest calls Test1 and Test2".
+// Job name:  app/1369/Build/Test2
+// PASTE:     docs/fixes/JENKINS-MAINTEST-TEST1-TEST2-PASTE.txt  (TEST2 block)
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'MESSAGE', defaultValue: 'hello from MainTest', description: '')
+        string(name: 'CALLED_BY', defaultValue: 'manual', description: '')
+    }
+
+    stages {
+        stage('Run as Test2') {
+            steps {
+                echo 'This pipeline is Test2.'
+                echo "CALLED_BY=${params.CALLED_BY}"
+                echo "MESSAGE=${params.MESSAGE}"
+                echo "JOB_NAME=${env.JOB_NAME} BUILD_NUMBER=${env.BUILD_NUMBER}"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Test2 finished SUCCESS.'
+        }
+        failure {
+            echo 'Test2 finished FAILURE.'
+        }
+    }
+}
