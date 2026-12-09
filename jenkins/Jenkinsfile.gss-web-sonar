@@ -1,11 +1,10 @@
 // GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC7.txt
-// Do NOT paste CLASSIC6.txt.
-// Build #29: Artifactory credential worked, then
-//   ERROR: no DLLs to zip
-// findstr skipped WebInstallerClassLibrary\\bin\\Release and WebV3\\...\\Bin.
-// CLASSIC7 copies any *\\bin\\*.dll except obj, packages, ref.
+// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC8.txt
+// Do NOT paste CLASSIC7.txt.
+// CLASSIC7 zipped only harvested DLLs. The IIS website is
+//   Web/gssweb/gssweb  (GssDownload.aspx, ItemControl.ascx, ...).
+// CLASSIC8 zips that folder and puts built DLLs in bin.
 //
 // Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1
@@ -47,7 +46,8 @@ pipeline {
         JFROG_CLI_BUILD_URL    = "${BUILD_URL}"
         MSBUILD_SCANNER_HOME   = tool 'SonarScanner for .NET Framework Default'
         SLN_REL                = 'Web\\gssweb\\gssweb.sln'
-        BIN_REL                = 'Web\\gssweb\\bin'
+        SITE_REL               = 'Web\\gssweb\\gssweb'
+        BIN_REL                = 'Web\\gssweb\\gssweb\\bin'
         ARTIFACTORY_REPO       = 'eir-1369-snapshot'
     }
 
@@ -155,34 +155,40 @@ pipeline {
                         @echo off
                         echo === Artifactory start ===
                         echo CD=%CD%
+                        echo SITE_REL=%SITE_REL%
                         echo BIN_REL=%BIN_REL%
+
+                        set "SITE=%SITE_REL%"
+                        if not exist "%SITE%\\*.aspx" if exist "WebV3\\gssweb\\gssweb\\*.aspx" set "SITE=WebV3\\gssweb\\gssweb"
+                        if not exist "%SITE%\\*.aspx" (
+                          echo ERROR: website folder with aspx not found
+                          dir /s /b *.aspx
+                          exit /b 1
+                        )
+                        echo Using SITE=%SITE%
 
                         set "STAGE=artifact-stage"
                         if exist "%STAGE%" rmdir /s /q "%STAGE%"
                         mkdir "%STAGE%"
+                        echo Copying website (aspx, ascx, App_Code, css, bin, ...)
+                        xcopy /y /e /i /q "%SITE%\\*" "%STAGE%\\"
+                        if exist "%STAGE%\\packages" rmdir /s /q "%STAGE%\\packages"
+                        if exist "%STAGE%\\obj" rmdir /s /q "%STAGE%\\obj"
+                        if not exist "%STAGE%\\bin" mkdir "%STAGE%\\bin"
 
-                        if exist "Web\\gssweb\\bin" (
-                          echo Copying Web/gssweb/bin
-                          xcopy /y /e /i "Web\\gssweb\\bin\\*" "%STAGE%\\"
-                        )
-                        if exist "WebV3\\gssweb\\gssweb\\Bin" (
-                          echo Copying WebV3/gssweb/gssweb/Bin
-                          xcopy /y /e /i "WebV3\\gssweb\\gssweb\\Bin\\*" "%STAGE%\\"
-                        )
-                        if exist "WebV3\\gssweb\\bin" (
-                          echo Copying WebV3/gssweb/bin
-                          xcopy /y /e /i "WebV3\\gssweb\\bin\\*" "%STAGE%\\"
-                        )
+                        echo Harvesting built DLLs into website bin, skip obj packages ref sonar
+                        powershell -NoProfile -Command "$bin=Join-Path $env:STAGE 'bin'; $n=0; Get-ChildItem -Recurse -File -Filter *.dll | ForEach-Object { $p=$_.FullName.ToLower(); if ($p.Contains('\\obj\\')) { return }; if ($p.Contains('\\packages\\')) { return }; if ($p.Contains('\\ref\\')) { return }; if ($p.Contains('\\.sonarqube\\')) { return }; if ($p.Contains('sonarscanner')) { return }; if (-not $p.Contains('\\bin\\')) { return }; Copy-Item -LiteralPath $_.FullName -Destination $bin -Force; Write-Host ('BIN ' + $_.Name); $n=$n+1 }; Write-Host ('HARVESTED=' + $n)"
 
-                        echo Harvesting DLLs under bin, skip obj packages ref
-                        powershell -NoProfile -Command "$dst=$env:STAGE; $n=0; Get-ChildItem -Recurse -File -Filter *.dll | ForEach-Object { $p=$_.FullName.ToLower(); if ($p.Contains('\\obj\\')) { return }; if ($p.Contains('\\packages\\')) { return }; if ($p.Contains('\\ref\\')) { return }; if (-not $p.Contains('\\bin\\')) { return }; Copy-Item -LiteralPath $_.FullName -Destination $dst -Force; Write-Host ('COPY ' + $_.FullName); $n=$n+1 }; Write-Host ('HARVESTED=' + $n)"
-
-                        echo Staging folder:
+                        echo Staging root:
                         dir /b "%STAGE%"
-                        dir /b "%STAGE%\\*.dll" 2>nul
+                        dir /s /b "%STAGE%\\*.aspx" 2>nul
                         if errorlevel 1 (
-                          echo ERROR: no DLLs in artifact-stage
-                          dir /s /b *.dll
+                          echo ERROR: no aspx pages in artifact-stage
+                          exit /b 1
+                        )
+                        dir /b "%STAGE%\\bin\\*.dll" 2>nul
+                        if errorlevel 1 (
+                          echo ERROR: no DLLs in artifact-stage/bin
                           exit /b 1
                         )
 
