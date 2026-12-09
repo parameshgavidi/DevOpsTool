@@ -1,0 +1,36 @@
+// Downstream job for "call one pipeline from another".
+// Job name:  app/1369/Build/GSSWeb Called Test
+// PASTE:     docs/fixes/JENKINS-CALL-PIPELINE-PASTE.txt  (CALLED block)
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'MESSAGE', defaultValue: 'hello from caller', description: '')
+        string(name: 'CALLED_BY', defaultValue: 'manual', description: '')
+    }
+
+    stages {
+        stage('Run as downstream') {
+            steps {
+                echo "This pipeline is the CALLED job."
+                echo "CALLED_BY=${params.CALLED_BY}"
+                echo "MESSAGE=${params.MESSAGE}"
+                echo "JOB_NAME=${env.JOB_NAME} BUILD_NUMBER=${env.BUILD_NUMBER}"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Called pipeline finished SUCCESS.'
+        }
+        failure {
+            echo 'Called pipeline finished FAILURE.'
+        }
+    }
+}

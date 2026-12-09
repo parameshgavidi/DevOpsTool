@@ -1,0 +1,60 @@
+// Upstream job for "call one pipeline from another".
+// Job name:  app/1369/Build/GSSWeb Caller Test
+// PASTE:     docs/fixes/JENKINS-CALL-PIPELINE-PASTE.txt  (CALLER block)
+//
+// Uses Jenkins build job: to start the CALLED pipeline and wait for it.
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(
+            name: 'DOWNSTREAM_JOB',
+            defaultValue: 'app/1369/Build/GSSWeb Called Test',
+            description: 'Full Jenkins job name of the pipeline to call. Same folder can use GSSWeb Called Test.'
+        )
+        string(name: 'MESSAGE', defaultValue: 'hello from caller', description: '')
+        booleanParam(name: 'WAIT_FOR_DOWNSTREAM', defaultValue: true, description: '')
+        booleanParam(name: 'FAIL_CALLER_IF_CALLED_FAILS', defaultValue: true, description: '')
+    }
+
+    stages {
+        stage('Call other pipeline') {
+            steps {
+                script {
+                    echo "Calling downstream job: ${params.DOWNSTREAM_JOB}"
+                    echo "WAIT_FOR_DOWNSTREAM=${params.WAIT_FOR_DOWNSTREAM}"
+                    def run = build(
+                        job: params.DOWNSTREAM_JOB,
+                        wait: params.WAIT_FOR_DOWNSTREAM,
+                        propagate: params.FAIL_CALLER_IF_CALLED_FAILS,
+                        parameters: [
+                            string(name: 'MESSAGE', value: "${params.MESSAGE}"),
+                            string(name: 'CALLED_BY', value: "${env.JOB_NAME} #${env.BUILD_NUMBER}")
+                        ]
+                    )
+                    if (params.WAIT_FOR_DOWNSTREAM) {
+                        echo "Downstream build number=${run.number}"
+                        echo "Downstream result=${run.result}"
+                        echo "Downstream url=${run.absoluteUrl}"
+                    } else {
+                        echo 'Downstream was started without waiting.'
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Caller pipeline finished SUCCESS. Downstream was triggered.'
+        }
+        failure {
+            echo 'Caller pipeline finished FAILURE. Check the Called job console.'
+        }
+    }
+}

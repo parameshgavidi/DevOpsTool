@@ -1,0 +1,163 @@
+================================================================================
+CALL ONE JENKINS PIPELINE FROM ANOTHER
+File: docs/fixes/JENKINS-CALL-PIPELINE-PASTE.txt
+
+Two small Pipeline jobs. Caller starts Called with "build job".
+
+  Folder:  Applications / 1369 - GSS / Build
+  Called:  GSSWeb Called Test
+  Caller:  GSSWeb Caller Test
+
+Do not paste CLASSIC8 into these jobs.
+
+
+CREATE THE CALLED JOB FIRST
+---------------------------
+1. Jenkins → Applications → 1369 - GSS → Build → New Item.
+2. Name: GSSWeb Called Test
+   Type: Pipeline. OK.
+3. Pipeline → Definition: Pipeline script.
+4. Paste START PASTE CALLED through END PASTE CALLED.
+5. Groovy Sandbox CHECKED. Save.
+
+
+CREATE THE CALLER JOB
+---------------------
+1. Same folder → New Item.
+2. Name: GSSWeb Caller Test
+   Type: Pipeline. OK.
+3. Paste START PASTE CALLER through END PASTE CALLER.
+4. Groovy Sandbox CHECKED. Save.
+
+
+RUN THE TEST
+------------
+1. Open GSSWeb Caller Test → Build with Parameters.
+2. DOWNSTREAM_JOB = app/1369/Build/GSSWeb Called Test
+   (if both jobs are in the same folder, GSSWeb Called Test also works)
+3. MESSAGE = hello from caller
+4. WAIT_FOR_DOWNSTREAM = checked
+5. Build.
+
+Expect:
+  Caller  → green
+  Called  → a new build starts by itself, console shows CALLED_BY=...Caller...
+  Caller console shows Downstream build number= and result=SUCCESS
+
+If Caller is NOT_FOUND:
+  the DOWNSTREAM_JOB name is wrong. Copy the full name from the Called
+  job page (Full project name).
+
+
+OPTIONAL — CALL GSSWEB BUILD PIPELINE
+-------------------------------------
+Change DOWNSTREAM_JOB to:
+  app/1369/Build/GSSWeb Build Pipeline
+That job needs its own parameters (SONAR_KEY, ARTIFACTORY_CREDENTIAL).
+This test job does not pass those, so GSSWeb may fail. Use Called Test first.
+================================================================================
+
+
+START PASTE CALLED
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'MESSAGE', defaultValue: 'hello from caller', description: '')
+        string(name: 'CALLED_BY', defaultValue: 'manual', description: '')
+    }
+
+    stages {
+        stage('Run as downstream') {
+            steps {
+                echo "This pipeline is the CALLED job."
+                echo "CALLED_BY=${params.CALLED_BY}"
+                echo "MESSAGE=${params.MESSAGE}"
+                echo "JOB_NAME=${env.JOB_NAME} BUILD_NUMBER=${env.BUILD_NUMBER}"
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Called pipeline finished SUCCESS.'
+        }
+        failure {
+            echo 'Called pipeline finished FAILURE.'
+        }
+    }
+}
+================================================================================
+END PASTE CALLED
+================================================================================
+
+
+START PASTE CALLER
+================================================================================
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    parameters {
+        string(
+            name: 'DOWNSTREAM_JOB',
+            defaultValue: 'app/1369/Build/GSSWeb Called Test',
+            description: 'Full Jenkins job name of the pipeline to call. Same folder can use GSSWeb Called Test.'
+        )
+        string(name: 'MESSAGE', defaultValue: 'hello from caller', description: '')
+        booleanParam(name: 'WAIT_FOR_DOWNSTREAM', defaultValue: true, description: '')
+        booleanParam(name: 'FAIL_CALLER_IF_CALLED_FAILS', defaultValue: true, description: '')
+    }
+
+    stages {
+        stage('Call other pipeline') {
+            steps {
+                script {
+                    echo "Calling downstream job: ${params.DOWNSTREAM_JOB}"
+                    echo "WAIT_FOR_DOWNSTREAM=${params.WAIT_FOR_DOWNSTREAM}"
+                    def run = build(
+                        job: params.DOWNSTREAM_JOB,
+                        wait: params.WAIT_FOR_DOWNSTREAM,
+                        propagate: params.FAIL_CALLER_IF_CALLED_FAILS,
+                        parameters: [
+                            string(name: 'MESSAGE', value: "${params.MESSAGE}"),
+                            string(name: 'CALLED_BY', value: "${env.JOB_NAME} #${env.BUILD_NUMBER}")
+                        ]
+                    )
+                    if (params.WAIT_FOR_DOWNSTREAM) {
+                        echo "Downstream build number=${run.number}"
+                        echo "Downstream result=${run.result}"
+                        echo "Downstream url=${run.absoluteUrl}"
+                    } else {
+                        echo 'Downstream was started without waiting.'
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Caller pipeline finished SUCCESS. Downstream was triggered.'
+        }
+        failure {
+            echo 'Caller pipeline finished FAILURE. Check the Called job console.'
+        }
+    }
+}
+================================================================================
+END PASTE CALLER
+================================================================================
+
+
+================================================================================
+END
+================================================================================
