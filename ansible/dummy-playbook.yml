@@ -11,6 +11,11 @@
 #
 # STEPS: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
 #
+# After this template is green, deploy the zip with:
+#   ansible/deploy-artifacts.yml
+#   docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+# Do not reuse Job Template foo for that deploy.
+#
 # Syntax check:
 #   ansible-playbook --syntax-check ansible/dummy-playbook.yml
 

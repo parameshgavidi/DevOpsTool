@@ -269,7 +269,7 @@ On Tower / AAP:
    only repeat the same failure.
 
 If you cannot create templates:
-  Email NIT (FY26: NITInfrastructureDesign@usgs.gov) and ask:
+  Email NIT (FY26 screenshot: NITInfrastructureDesign@usps.gov) and ask:
 
     Please create a non-production Job Template named foo
     (or tell us the exact existing demo template name)
@@ -392,18 +392,30 @@ PART 10 — WHAT TO DO NEXT
 This notepad only proves: Jenkins → Tower credential + dummy template.
 
 Still required before a real GSSWeb IIS deploy
-(FY26 Prerequisites / Configure Ansible for Automated Deployments):
+(FY26 Prerequisites screenshot — four items, in order):
 
-  [ ] BPL/BSA requested Windows Domain Service Account ucd_{EIR}_ebs
-  [ ] Ansible Connection Test Box 1 is clean (this notepad)
-  [ ] Email NIT for IIS / Windows templates for DEV, SIT, CAT, PRD
-      Application: GSSWeb (classic ASP.NET Web Forms / IIS)
-      Deploy type: Copy Files into IIS (not MSI, not Tomcat)
-  [ ] Attend DevSecOps Daily Working Session (10:30 EST) if needed
-  [ ] Then follow the IIS deploy notepad (Jenkins CI zip + Ansible)
+  [ ] 1. Existing CI/CD — EBS build / SonarQube / Artifactory / Security Gate
+         jobs already exist. Do not recreate them. ADD deploy steps only.
+  [ ] 2. Ansible service account — BPL/BSA requested
+         Windows Domain Service Account — USA  named  ucd_{EIR}_ebs
+         (GSS: ucd_1369_ebs). Managers only. eAccess form:
+         Configure Ansible for Automated Deployments.
+  [ ] 3. Verify Ansible connectivity — THIS notepad.
+         sample/Ansible/Ansible Connection Test  Box 1 is clean.
+  [ ] 4. Request Ansible templates — email
+         NITInfrastructureDesign@usps.gov
+         for ALL environments (DEV, SIT, CAT, PRD) and EACH component.
+         GSSWeb is IIS Copy Files, not Tomcat / WebSphere / Oracle / batch.
+         Paste: docs/samples/nit-ansible-template-request.txt
+         Optional: DevSecOps Daily Working Session 10:30 EST.
+  [ ] Then follow the Tower deploy notepad (Jenkins zip + ansibleTower extraVars):
+
+        docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+        jenkins/Jenkinsfile.ansible-tower-deploy
 
 Do not run ansible/deploy-iis.yml against CAT/PRD.
 Do not use the old GSSWebIIS localhost job as the enterprise deploy.
+Do not reuse Job Template foo to deploy the zip.
 
 
 ================================================================================
@@ -498,8 +510,12 @@ RELATED FILES
   jenkins/Jenkinsfile.ansible-connection-test
       Optional Pipeline copy of the two credential checks
 
+  docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+      NEXT notepad: copy GSS Web Build zip, ansibleTower extraVars
+      Job Template GSSWeb-IIS-Deploy (not foo)
+
   docs/fixes/JENKINS-ANSIBLE-IIS-WINDOWS-STEPS.txt
-      NEXT notepad: Jenkins CI zip + Ansible IIS deploy
+      Lab ansible-playbook IIS path
       (on the jenkins-ansible-iis branch until it is merged)
 
   docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt

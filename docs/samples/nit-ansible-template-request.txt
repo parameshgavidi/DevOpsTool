@@ -1,0 +1,47 @@
+To: NITInfrastructureDesign@usps.gov
+Subject: EIR 1369 GSS — request Ansible templates (DEV/SIT/CAT/PRD)
+
+FY26 DevSecOps Prerequisites item 4 (Request Ansible templates).
+
+Please set up Ansible Job Templates on the non-production tower
+(Jenkins Name A00M1DNP) for EIR 1369 GSS, for ALL environments
+(DEV, SIT, CAT, PRD) and each deployable component below.
+
+EBS application folder:  Applications / 1369 - GSS
+Windows Domain Service Account:  ucd_1369_ebs
+  (NIT has already confirmed this UCD account is visible in Ansible.)
+Jenkins credential ID:  ucd_1369_ebs
+Deploy job (in progress):  app/1369/Deploy/GSS Web Deploy
+
+GSSWeb is classic ASP.NET Web Forms / IIS. It is NOT Tomcat,
+WebSphere, or batch. Please do not assign those template types.
+
+Components to template:
+
+  1. GSS Web / GSSDMI
+     Deploy type:  Copy Files into IIS (not MSI)
+     Artifact:     gssweb-iis.zip from app/1369/Build/GSS Web Build
+     Site / pool:  GSSWeb / GSSWeb
+     Physical:     C:\inetpub\wwwroot\GSSWeb
+     Jenkins extraVars keys we will send:
+       environment_name, artifact_zip, artifact_version, artifact_url,
+       upstream_job, deploy_mode, iis_site_name, iis_app_pool, iis_physical
+
+  2. GSS API
+     Deploy type:  Copy Files into IIS (dotnet publish zip, not MSI)
+
+  3. Windows services (Dispatch / File Loader / others as named)
+     Deploy type:  MSI silent install
+
+  4. GSS Database
+     Deploy type:  as NIT names SQL / Oracle for this EIR
+     (separate from the IIS Copy Files template)
+
+Please reply with the exact Job Template names (or numeric IDs)
+Jenkins should put in ansibleTower jobTemplate, per environment.
+
+Do not attach CAT/PRD inventories until a Change Request exists.
+We will attend the DevSecOps Daily Working Session (10:30 EST)
+if a breakout room is needed for IIS / Windows.
+
+Thank you
