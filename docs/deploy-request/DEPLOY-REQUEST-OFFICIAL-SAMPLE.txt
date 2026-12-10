@@ -1,6 +1,7 @@
 ================================================================================
 WHAT YOU GOT — OFFICIAL DEPLOY REQUEST (WINDOWS BATCH SAMPLE)
-File: docs/fixes/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+File: docs/deploy-request/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+Folder index: docs/deploy-request/README.txt
 
 Email subject:  Sample deploy request for windows batch
 This is the REAL EBS JSON shape. Use these field names.
@@ -10,18 +11,18 @@ Windows batch. You copy the SHAPE and swap GSS values.
 Clean JSON (the email had a trailing comma after start_server;
 that comma is illegal JSON — do not paste it into Jenkins):
 
-  docs/samples/deploy-request-official-windows-batch.json
+  docs/deploy-request/deploy-request-official-windows-batch.json
 
 GSS 1369 copies using the same keys:
 
-  docs/samples/deploy-request-dev.json
-  docs/samples/deploy-request-sit.json
-  docs/samples/deploy-request-cat.json
-  docs/samples/deploy-request-prd.json
+  docs/deploy-request/deploy-request-dev.json
+  docs/deploy-request/deploy-request-sit.json
+  docs/deploy-request/deploy-request-cat.json
+  docs/deploy-request/deploy-request-prd.json
 
 Beginner Q&A (who / where / how):
 
-  docs/fixes/DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
+  docs/deploy-request/DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
 ================================================================================
 
 
@@ -121,7 +122,7 @@ Where do you create it?
   live in Artifactory under gov/usps/eir{EIR}/...
 
 How?
-  1. Copy docs/samples/deploy-request-dev.json
+  1. Copy docs/deploy-request/deploy-request-dev.json
   2. Set eir_number 1369, target_env dev
   3. After CI: fill rb_name, rb_version, rb_manifest_location
      from Artifactory (same three fields the FY26 page named)
