@@ -1,0 +1,19 @@
+{
+  "application": "GSSWeb",
+  "environment": "SIT",
+  "action": "deploy",
+  "releaseBundle": "GSSWeb-{{BUILD_NUMBER}}",
+  "releaseBundleVersion": "{{BUILD_NUMBER}}",
+  "deployManifest": "deploy-manifest-gssweb.json",
+  "manifestLocation": "REPLACE_WITH_ARTIFACTORY_PATH",
+  "artifactVersion": "{{BUILD_NUMBER}}",
+  "components": [
+    {
+      "name": "gssweb-iis",
+      "type": "iis",
+      "artifact": "gssweb-iis.zip"
+    }
+  ],
+  "changeRequestRequired": false,
+  "notes": "DRAFT. Same zip as DEV. Replace {{BUILD_NUMBER}}. No Change Request for SIT unless your team says otherwise."
+}

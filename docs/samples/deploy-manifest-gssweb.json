@@ -1,0 +1,28 @@
+{
+  "application": "GSSWeb",
+  "eir": "1369",
+  "component": "gssweb-iis",
+  "type": "iis",
+  "description": "Classic ASP.NET Web Forms site. Copy Files into IIS (not Tomcat, not the website MSI).",
+  "artifact": {
+    "name": "gssweb-iis.zip",
+    "packaging": "zip",
+    "repository": "generic-local",
+    "path": "gssweb/{{BUILD_NUMBER}}/gssweb-iis.zip"
+  },
+  "target": {
+    "os": "windows",
+    "runtime": "iis",
+    "managedRuntimeVersion": "v4.0",
+    "siteName": "GSSWeb",
+    "appPool": "GSSWeb",
+    "physicalPath": "C:\\inetpub\\wwwroot\\GSSWeb",
+    "httpPort": 80
+  },
+  "ansible": {
+    "jobTemplate": "GSSWeb-IIS-Deploy",
+    "serviceAccount": "ucd_1369_ebs"
+  },
+  "environments": ["DEV", "SIT", "CAT", "PRD"],
+  "notes": "DRAFT until NIT / DevSecOps confirm the official deploy_manifest.json field names. Upload this to Artifactory with the zip. Do not put secrets here."
+}
