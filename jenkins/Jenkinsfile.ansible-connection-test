@@ -6,23 +6,29 @@
 // This Pipeline keeps the two checks, but catchError on the negative
 // test so a good valid-credential run can finish SUCCESS.
 //
-// Paste into a Pipeline job, or Pipeline script from SCM:
+// PASTE FILE (create a NEW job from this):
+//   docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+//
+// Or Pipeline script from SCM:
 //   Script Path: jenkins/Jenkinsfile.ansible-connection-test
 //
 // STEPS: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
 //
-// Do NOT use this job to deploy IIS. Dummy template only.
+// Do NOT use this job to deploy IIS. Dummy template foo only.
 
 pipeline {
-    agent any
+    agent {
+        label 'ansible'
+    }
 
     environment {
         // Named Ansible Tower server in Manage Jenkins → System.
+        // If Pipeline Syntax prints 'Tower A00M1DNP', paste that exact Name.
         TOWER_NAME = 'A00M1DNP'
-        // Must match the Job Template name on that tower (PART 5).
+        // Must match the Job Template name on that tower (PART 5). Dummy only.
         JOB_TEMPLATE = 'foo'
-        // Valid Tower credential ID in Jenkins. Swap.
-        VALID_CREDENTIAL_ID = 'ansible-tower-valid'
+        // Valid Tower credential ID (FY26: ucd_{EIR}_ebs).
+        VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         // Deliberately wrong credential ID for the negative test. Swap.
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
     }
@@ -37,13 +43,13 @@ pipeline {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
                 echo "Looking up Job Template ${env.JOB_TEMPLATE} with valid credentials"
                 // Requires the Ansible Tower plugin (ansibleTower step).
-                // If the plugin is not on this Jenkins, the step fails
-                // with a missing-step error — use the EBS sample job instead.
                 ansibleTower(
                     towerServer: env.TOWER_NAME,
                     towerCredentialsId: env.VALID_CREDENTIAL_ID,
                     templateType: 'job',
                     jobTemplate: env.JOB_TEMPLATE,
+                    extraVars: '',
+                    towerLogLevel: 'full',
                     verbose: true,
                     async: false
                 )
@@ -60,6 +66,8 @@ pipeline {
                         towerCredentialsId: env.INVALID_CREDENTIAL_ID,
                         templateType: 'job',
                         jobTemplate: env.JOB_TEMPLATE,
+                        extraVars: '',
+                        towerLogLevel: 'full',
                         verbose: true,
                         async: false
                     )
