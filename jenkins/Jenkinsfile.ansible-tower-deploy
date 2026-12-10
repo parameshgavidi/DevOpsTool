@@ -8,6 +8,9 @@
 // Paste this whole file into a new Pipeline job
 // (Definition: Pipeline script). Swap PLACEHOLDERS first.
 // STEPS: docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+// FY26 Prerequisites (before apply): existing CI/CD, ucd_1369_ebs,
+// Ansible Connection Test, then NIT templates from
+// NITInfrastructureDesign@usps.gov — IIS Copy Files, not Tomcat.
 //
 // Pipeline Syntax screenshot (starting point, not a deploy):
 //   agent { label 'ansible' }

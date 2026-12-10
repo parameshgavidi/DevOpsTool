@@ -98,6 +98,7 @@ Do not put Tower passwords, tokens, or ucd_1369_ebs secrets in Git.
 --------------------------------------------------------------------------------
 HOW TO READ THIS NOTEPAD
 --------------------------------------------------------------------------------
+PART 0  FY26 Prerequisites (the screenshot) — gate before ansibleTower
 PART 1  Confirm GSS Web Build has a zip
 PART 2  Confirm Ansible Connection Test Box 1 is clean
 PART 3  Open Pipeline Syntax and copy towerServer / credential
@@ -106,12 +107,117 @@ PART 5  Create the Jenkins Deploy job
 PART 6  Paste the Jenkinsfile and swap placeholders
 PART 7  Build Now (DEV, dry_run)
 PART 8  Decide pass / fail
-PART 9  apply (only after NIT connectivity)
+PART 9  apply (only after NIT IIS template + connectivity)
 PART 10 CAT / PRD stop
 PART 11 Optional: call this job from GSS Web Build
 PART 12 Troubleshooting
 
-If you only have 15 minutes: do PART 1, 4 option A, 5, 6, 7, 8.
+If you only have 15 minutes: tick PART 0, send the NIT email if
+templates are missing, then PART 1, 4 option A, 5, 6, 7, 8.
+
+
+================================================================================
+PART 0 — FY26 PREREQUISITES (THE SCREENSHOT)
+================================================================================
+Official page: FY26 DevSecOps Transition Guide → Prerequisites.
+Do these BEFORE adding ansibleTower to a real deploy. The guide
+assumes the build / scan / Artifactory / Security Gate jobs
+already exist and you only ADD automated deployment steps.
+
+GSS is EIR 1369. Service account = ucd_1369_ebs.
+
+
+1. Existing CI/CD pipeline
+   Keep the EBS jobs you already have. Do not replace them.
+
+     Building            app/1369/Build  (GSS * Build, GSS Web Build)
+     SonarQube           existing EBS scan jobs
+     Artifactory upload  existing EBS upload / classic GSS Web job
+     Security Gate       existing EBS gate
+
+   This notepad ADDS a Deploy job that calls ansibleTower.
+   It does not recreate Sonar, Artifactory, or the gate.
+
+   [ ] Build jobs exist under Applications / 1369 - GSS / Build
+   [ ] GSS Web Build (or sibling) produced artifacts/gssweb-iis.zip
+   [ ] Did not add ansibleTower onto the Security Gate / Sonar job
+
+
+2. Ansible service account
+   BPL or BSA requested in eAccess:
+
+     Type:  Windows Domain Service Account — USA
+     Name:  ucd_{EIR}_ebs
+     GSS:   ucd_1369_ebs
+
+   Only managers can request it. Full eAccess parameters:
+   Configure Ansible for Automated Deployments (same guide).
+
+   NIT already replied they can see the UCD account in Ansible.
+   Jenkins credential ID on this controller: ucd_1369_ebs.
+
+   [ ] Account requested / granted
+   [ ] NIT can see ucd_1369_ebs in Ansible
+   [ ] Jenkins Credentials has ID ucd_1369_ebs (secret stays in Jenkins)
+
+
+3. Verify Ansible connectivity
+   Sample job in EBS (this is the screenshot with jobTemplate foo):
+
+     sample/Ansible/Ansible Connection Test
+     https://ebs.usps.gov/job/sample/job/Ansible/job/Ansible%20Connection%20Test/
+
+   Goal: Jenkins authenticates to the non-production tower and NIT
+   has granted permissions. That is NOT a GSSWeb deploy.
+
+   Follow:
+
+     docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+
+   NIT is still confirming Ansible → your servers (NCRB if needed).
+   That host connectivity is required for DEPLOY_MODE=apply, not
+   for the dummy foo test.
+
+   [ ] Box 1 launched a template (lookup foo is fixed, or pointed
+       at Demo Job Template)
+   [ ] Box 2 still Username/password invalid (negative test)
+   [ ] Did not treat a red job ball as failure while Box 2 exists
+
+
+4. Request Ansible templates
+   Email the NIT Infrastructure Design Team. Use this address from
+   the screenshot (not usgs.gov):
+
+     NITInfrastructureDesign@usps.gov
+
+   Ask for templates for ALL environments AND each deployable
+   component. The FY26 examples (Tomcat, WebSphere, Oracle, batch)
+   are NOT GSSWeb. Say IIS / Windows Copy Files clearly.
+
+   Paste: docs/samples/nit-ansible-template-request.txt
+
+   Also attend DevSecOps Daily Working Session, 10:30 EST
+   (breakout rooms per component type).
+
+   GSS components to list in that email (one template family each):
+
+     GSS Web / GSSDMI     IIS Copy Files (gssweb-iis.zip)
+     GSS API              IIS Copy Files (publish zip, not MSI)
+     Windows services     MSI (Dispatch / File Loader / etc.)
+     GSS Database         SQL / Oracle as NIT names it
+                          (separate from the IIS Copy Files template)
+
+   Do not attach CAT/PRD inventories until a Change Request exists.
+   Do not use a Tomcat or WebSphere template for GSSWeb.
+
+   [ ] Email sent to NITInfrastructureDesign@usps.gov
+   [ ] Web IIS template name written down (or still waiting)
+   [ ] Daily session attended if NIT asked for a breakout
+   [ ] Job Template foo was NOT reused as the IIS template
+
+
+Gate: you may paste GSS Web Deploy and run DEV dry_run after
+items 1–3. Item 4 must be green before DEPLOY_MODE=apply.
 
 
 ================================================================================
@@ -241,16 +347,11 @@ OPTION B — NIT already gave an IIS / Windows Job Template
    template honors extraVars.deploy_mode. If it always copies
    files, wait for PART 9 and NIT connectivity.
 
-If you cannot create templates:
-  Email NIT and ask:
-
-    Please create a non-production Job Template named
-    GSSWeb-IIS-Deploy on tower A00M1DNP for EBS job
-    app/1369/Deploy/GSS Web Deploy.
-    First version may point at ansible/deploy-artifacts.yml
-    (localhost extraVars debug). Later: IIS Copy Files into
-    C:\inetpub\wwwroot\GSSWeb as ucd_1369_ebs.
-    Do not attach CAT/PRD inventories yet.
+If you cannot create templates, that is FY26 prerequisite 4.
+Do not invent a Tomcat/WebSphere/Oracle/batch template name.
+Send docs/samples/nit-ansible-template-request.txt to
+NITInfrastructureDesign@usps.gov and wait. Dry_run (PART 7)
+can still use OPTION A on localhost. apply (PART 9) cannot.
 
 
 ================================================================================
@@ -492,8 +593,12 @@ I copied into C:\\inetpub from the Jenkins agent
 ================================================================================
 CHECKLIST
 ================================================================================
+[ ] PART 0.1 CI/CD jobs exist (build / Sonar / Artifactory / gate)
+[ ] PART 0.2 ucd_1369_ebs requested; NIT can see it in Ansible
+[ ] PART 0.3 Ansible Connection Test Box 1 is clean (foo stays there)
+[ ] PART 0.4 emailed NITInfrastructureDesign@usps.gov for IIS templates
+    (all envs; GSSWeb = Copy Files, not Tomcat)
 [ ] GSS Web Build has artifacts/gssweb-iis.zip on a green build
-[ ] Ansible Connection Test Box 1 is clean (foo stays there)
 [ ] Pipeline Syntax towerServer + ucd_1369_ebs copied into the Jenkinsfile
 [ ] Job Template GSSWeb-IIS-Deploy exists (not foo)
 [ ] New Pipeline job GSS Web Deploy pasted from
@@ -517,6 +622,9 @@ RELATED FILES
 
   docs/samples/tower-extra-vars-dev.yml
       Sample extraVars (same keys Jenkins sends)
+
+  docs/samples/nit-ansible-template-request.txt
+      Paste to NITInfrastructureDesign@usps.gov (FY26 prereq 4)
 
   jenkins/Jenkinsfile.gss-web-build
   docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
