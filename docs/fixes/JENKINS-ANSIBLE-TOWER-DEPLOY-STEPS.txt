@@ -626,6 +626,11 @@ RELATED FILES
   docs/samples/nit-ansible-template-request.txt
       Paste to NITInfrastructureDesign@usps.gov (FY26 prereq 4)
 
+  docs/fixes/DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
+  docs/samples/deploy-manifest-gssweb.json
+  docs/samples/deploy-request-dev.json
+      Who / where / how / what for Deploy Manifest vs Request
+
   jenkins/Jenkinsfile.gss-web-build
   docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
       Upstream zip
