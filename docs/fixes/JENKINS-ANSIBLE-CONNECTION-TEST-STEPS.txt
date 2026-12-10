@@ -419,25 +419,35 @@ Do not reuse Job Template foo to deploy the zip.
 
 
 ================================================================================
-PART 11 — CREATE YOUR OWN COPY (ONLY IF THE SAMPLE IS READ-ONLY)
+PART 11 — CREATE A NEW PIPELINE COPY (PASTE FILE)
 ================================================================================
-If Configure is disabled on the sample job, copy it into your folder.
+Do not Configure the official sample if it is read-only.
+Create a NEW Pipeline job and paste this text file:
 
-1. Dashboard → New Item
-2. Name:  Ansible Connection Test
-3. Copy from:  sample/Ansible/Ansible Connection Test
-4. OK. Do not add extra build steps.
-5. Repeat PART 6–8 on YOUR copy.
-6. Keep two Ansible Tower steps:
-     first  = valid credential + dummy template
-     second = invalid credential (negative test)
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 
-Optional Pipeline form (same two checks, Box 2 does not fail
-the whole job). Paste jenkins/Jenkinsfile.ansible-connection-test
-into a Pipeline job. Swap TOWER_NAME and JOB_TEMPLATE.
+That file has: New Item steps, SWAP list, START PASTE / END PASTE.
 
-  towerServer:  A00M1DNP
-  jobTemplate:  foo     (or the demo name from PART 5)
+  Folder:  Applications / 1369 - GSS
+  Name:    GSS Ansible Connection Test
+  Full:    app/1369/GSS Ansible Connection Test
+
+Same two checks as the Freestyle sample. catchError on Box 2 so a
+good valid-credential run can finish SUCCESS.
+
+  towerServer:          A00M1DNP   (or the Pipeline Syntax Name)
+  towerCredentialsId:   ucd_1369_ebs
+  jobTemplate:          foo
+  extraVars:            ''
+  towerLogLevel:        full
+  agent label:          ansible
+
+Do not Copy from sample/Ansible/Ansible Connection Test unless you
+want Freestyle (Box 2 always fails the job ball).
+
+Groovy copy of the same pipeline:
+
+  jenkins/Jenkinsfile.ansible-connection-test
 
 
 ================================================================================
@@ -498,6 +508,8 @@ CHECKLIST
 [ ] Did NOT treat a red job ball as failure while Box 2 is the
     invalid-credential step
 [ ] Did NOT deploy to SIT / CAT / PRD from this sample job
+[ ] Created NEW Pipeline job GSS Ansible Connection Test from
+    docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 [ ] Next: request IIS / Windows Ansible templates from NIT
 
 
@@ -507,8 +519,11 @@ RELATED FILES
   ansible/dummy-playbook.yml
       No-op playbook for Job Template foo (localhost debug)
 
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+      CREATE A NEW job: paste-ready Pipeline (START PASTE / END PASTE)
+
   jenkins/Jenkinsfile.ansible-connection-test
-      Optional Pipeline copy of the two credential checks
+      Same pipeline if you use Pipeline script from SCM
 
   docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
       NEXT notepad: copy GSS Web Build zip, ansibleTower extraVars

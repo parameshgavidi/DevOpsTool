@@ -1,0 +1,188 @@
+================================================================================
+ANSIBLE CONNECTION TEST — NEW PIPELINE JOB (PASTE THIS)
+File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+
+Create a NEW Pipeline job. Do not Configure the official sample
+(it may be read-only). Do not deploy GSSWeb. Dummy template foo only.
+
+  Official sample (leave it alone):
+    sample/Ansible/Ansible Connection Test
+    https://ebs.usps.gov/job/sample/job/Ansible/job/Ansible%20Connection%20Test/
+
+  NEW job you create:
+    Folder:  Applications / 1369 - GSS
+    Name:    GSS Ansible Connection Test
+    Full:    app/1369/GSS Ansible Connection Test
+
+Follow-along notepad (how to score Box 1 / Box 2):
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+
+This paste matches Pipeline Syntax ansibleTower:
+
+  agent { label 'ansible' }
+  towerCredentialsId: 'ucd_1369_ebs'
+  templateType: 'job'
+  jobTemplate: 'foo'
+  extraVars: ''
+  towerLogLevel: 'full'
+  inventory: ''   (omitted = template default)
+
+Two stages, same idea as the Freestyle sample:
+
+  1. Connection Successful  — valid credential + template foo
+  2. Invalid Credential     — wrong password (expected to fail)
+     catchError so a good Box 1 can finish the job SUCCESS
+     (the official Freestyle sample stays red because of Box 2)
+
+Do NOT paste the GSS Web Deploy Jenkinsfile into this job.
+Do NOT set jobTemplate to GSSWeb-IIS-Deploy here.
+================================================================================
+
+
+SWAP THESE THREE STRINGS BEFORE SAVE
+------------------------------------
+  TOWER_NAME            = A00M1DNP
+                          Pipeline Syntax towerServer must match
+                          Manage Jenkins → Ansible Tower → Name.
+                          If Generate Script prints 'Tower A00M1DNP',
+                          paste that exact string.
+  VALID_CREDENTIAL_ID   = ucd_1369_ebs
+  INVALID_CREDENTIAL_ID = ansible-tower-invalid
+                          A Jenkins credential that Tower will reject.
+                          Create one Username/password with a bad
+                          password, or copy the ID from the sample
+                          job's second Ansible Tower step.
+
+  JOB_TEMPLATE stays foo  (dummy connection test)
+
+
+CREATE THE NEW JOB
+------------------
+1. On the VDI open https://ebs.usps.gov
+2. Applications → 1369 - GSS
+   (If you cannot write here, use your own folder. Keep the job name.)
+3. New Item.
+4. Name:  GSS Ansible Connection Test
+5. Type:  Pipeline.  Copy from: leave BLANK.
+   Do not copy sample/Ansible/Ansible Connection Test
+   (that copy is Freestyle + the invalid step always fails the ball).
+6. OK.
+7. Pipeline → Definition: Pipeline script.
+8. Paste START PASTE through END PASTE (the pipeline { } block).
+9. Groovy Sandbox CHECKED.
+10. Swap TOWER_NAME if Pipeline Syntax used a different Name.
+11. Save.
+
+
+RUN
+---
+1. Job page → Build Now.
+2. Open Console Output.
+
+PASS for this paste:
+
+  Stage Connection Successful
+    Beginning Ansible Tower Run on Tower A00M1DNP
+    Job template foo launches (dummy playbook OK)
+    No "Unable to get any results when looking up foo"
+    No "Username/password invalid" on THIS stage
+
+  Stage Invalid Credential
+    Username/password invalid
+    Stage is red / FAILURE  (catchError)
+    Job ball can still be SUCCESS
+
+FAIL:
+
+  Box 1 looking up foo with zero results
+    Template foo missing. See PART 5 of the notepad.
+
+  Box 1 Username/password invalid
+    ucd_1369_ebs is wrong in Jenkins Credentials.
+
+  No such DSL method 'ansibleTower'
+    Stay on ebs.usps.gov. Ansible Tower plugin is required.
+
+  Queued forever
+    Label ansible matches no node. Change agent { label 'ansible' }
+    to agent any  and Save.
+
+  JOB_TEMPLATE is GSSWeb-IIS-Deploy
+    Wrong file. That is the Deploy paste, not this connection test.
+
+
+NEXT (after this job is green)
+------------------------------
+  docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+  Do not reuse foo to deploy gssweb-iis.zip.
+
+
+================================================================================
+START PASTE
+================================================================================
+pipeline {
+    agent {
+        label 'ansible'
+    }
+
+    environment {
+        TOWER_NAME = 'A00M1DNP'
+        JOB_TEMPLATE = 'foo'
+        VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
+        INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Connection Successful') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Looking up Job Template ${env.JOB_TEMPLATE} with valid credentials"
+                ansibleTower(
+                    towerServer: env.TOWER_NAME,
+                    towerCredentialsId: env.VALID_CREDENTIAL_ID,
+                    templateType: 'job',
+                    jobTemplate: env.JOB_TEMPLATE,
+                    extraVars: '',
+                    towerLogLevel: 'full',
+                    verbose: true,
+                    async: false
+                )
+            }
+        }
+
+        stage('Invalid Credential') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Negative test: Username/password should be invalid"
+                catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
+                    ansibleTower(
+                        towerServer: env.TOWER_NAME,
+                        towerCredentialsId: env.INVALID_CREDENTIAL_ID,
+                        templateType: 'job',
+                        jobTemplate: env.JOB_TEMPLATE,
+                        extraVars: '',
+                        towerLogLevel: 'full',
+                        verbose: true,
+                        async: false
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Valid credential launched template ${env.JOB_TEMPLATE}. Invalid credential was rejected."
+        }
+        failure {
+            echo "Valid-credential step failed. See docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt PART 8 / PART 12."
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================
