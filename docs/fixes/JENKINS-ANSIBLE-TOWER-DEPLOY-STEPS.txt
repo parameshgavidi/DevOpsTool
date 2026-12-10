@@ -1,0 +1,538 @@
+================================================================================
+EBS JENKINS — DEPLOY GSSWEB ARTIFACTS WITH ANSIBLE TOWER
+File: docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+
+Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
+Goal: take artifacts/gssweb-iis.zip from GSS Web Build and launch
+Ansible Tower with extraVars for that zip (ansibleTower step).
+
+This is the NEXT job after:
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+      Dummy Job Template foo. Credential check only.
+
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+      Job GSS Web Build archives artifacts/gssweb-iis.zip.
+      That job does not deploy.
+
+Paste file for the Pipeline script:
+
+  jenkins/Jenkinsfile.ansible-tower-deploy
+
+New job name (this notepad):
+
+  GSS Web Deploy
+  Full name:  app/1369/Deploy/GSS Web Deploy
+  (If there is no Deploy folder, create the job under 1369 - GSS
+   and keep the name GSS Web Deploy.)
+
+This is NOT:
+  - the sample job Ansible Connection Test (jobTemplate foo)
+  - GSS Web Build (artifacts only)
+  - the MAUI DevOps tool BUILD / SIT / CAT / PROD flow
+  - the old GSSWebIIS localhost Copy-Item job
+
+Do NOT deploy to CAT / PRD from this notepad.
+================================================================================
+
+
+WHAT YOUR SCREENSHOTS ALREADY TELL YOU
+--------------------------------------
+1) Pipeline Syntax generated:
+
+     agent { label 'ansible' }
+     stage('Ansible') {
+       ansibleTower(
+         towerServer: '...',                 // dropdown Name (A00M1DNP)
+         towerCredentialsId: 'ucd_1369_ebs',
+         templateType: 'job',
+         jobTemplate: 'foo',
+         extraVars: '',
+         towerLogLevel: 'full',
+         inventory: ''
+       )
+     }
+
+   That snippet is a CONNECTION TEST, not a deploy:
+     jobTemplate  = foo     dummy playbook (localhost debug)
+     extraVars    = ''      Tower is not told which zip to deploy
+     inventory    = ''      use the Job Template default
+
+   This notepad fills extraVars with the GSS Web zip and points
+   jobTemplate at GSSWeb-IIS-Deploy (not foo).
+
+2) NIT email (GSS Database / UCD account):
+
+     The Windows Domain Service Account is visible in Ansible now
+     (Jenkins credential ID on this controller: ucd_1369_ebs).
+     NIT is still confirming Ansible → server connectivity
+     (NCRB if needed). That is required before DEPLOY_MODE=apply.
+
+   Do not wait for the database email to finish before creating
+   this Jenkins job. First run is dry_run (extraVars only).
+
+
+PLACEHOLDERS — swap before Save
+-------------------------------
+  JENKINS_URL          = https://ebs.usps.gov
+  JENKINS_FOLDER       = Applications / 1369 - GSS / Deploy
+  FOLDER_FULL_NAME     = app/1369/Deploy
+  NEW_JOB_NAME         = GSS Web Deploy
+  UPSTREAM_JOB         = app/1369/Build/GSS Web Build
+  ARTIFACT_ZIP         = gssweb-iis.zip
+  TOWER_NAME           = A00M1DNP
+                         (exact Name from Pipeline Syntax towerServer.
+                          Screenshot may show a "Tower " prefix.)
+  TOWER_CREDENTIAL_ID  = ucd_1369_ebs
+  JOB_TEMPLATE         = GSSWeb-IIS-Deploy
+                         (NOT foo)
+  AGENT_LABEL          = ansible
+                         (EBS Deploy banner may say deploy. Swap if queued.)
+  ENVIRONMENT          = DEV
+  DEPLOY_MODE          = dry_run
+                         (apply only after NIT IIS template + WinRM)
+
+Do not put Tower passwords, tokens, or ucd_1369_ebs secrets in Git.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+PART 1  Confirm GSS Web Build has a zip
+PART 2  Confirm Ansible Connection Test Box 1 is clean
+PART 3  Open Pipeline Syntax and copy towerServer / credential
+PART 4  Create Job Template GSSWeb-IIS-Deploy (not foo)
+PART 5  Create the Jenkins Deploy job
+PART 6  Paste the Jenkinsfile and swap placeholders
+PART 7  Build Now (DEV, dry_run)
+PART 8  Decide pass / fail
+PART 9  apply (only after NIT connectivity)
+PART 10 CAT / PRD stop
+PART 11 Optional: call this job from GSS Web Build
+PART 12 Troubleshooting
+
+If you only have 15 minutes: do PART 1, 4 option A, 5, 6, 7, 8.
+
+
+================================================================================
+PART 1 — CONFIRM GSS WEB BUILD HAS A ZIP
+================================================================================
+1. On the VDI, open https://ebs.usps.gov
+2. Applications → 1369 - GSS → Build → GSS Web Build
+   Full name: app/1369/Build/GSS Web Build
+3. Open the last green build (not the job page).
+4. Click Artifacts. You must see:
+
+     artifacts/gssweb-iis.zip
+     artifacts/build-manifest.json
+
+5. Write down the build number. That is ARTIFACT_VERSION if you
+   do not want lastSuccessful.
+
+If Artifacts is empty, finish:
+
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+
+Do not create the Deploy job until a zip downloads.
+
+
+================================================================================
+PART 2 — CONFIRM THE CONNECTION TEST (NOT THIS JOB)
+================================================================================
+Open:
+
+  sample/Ansible/Ansible Connection Test
+
+Box 1 (Connection Successful) must already look up a template
+and launch it. Box 2 (Invalid Credential) is still supposed to
+say Username/password invalid.
+
+If Box 1 is still "Unable to get any results when looking up foo",
+stop. Finish:
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+
+foo is finished after that notepad. Do not reuse foo here.
+
+
+================================================================================
+PART 3 — COPY towerServer AND CREDENTIAL FROM PIPELINE SYNTAX
+================================================================================
+This matches the screenshot you already generated.
+
+1. Open any Pipeline job you can Configure (or the new job after PART 5).
+2. Left column → Pipeline Syntax.
+3. Sample Step dropdown → ansibleTower.
+4. Set:
+     Tower Server               = the A00M1DNP row
+     Tower Credentials Override = ucd_1369_ebs
+     Template Type              = Job Template
+     Template                   = (leave foo only to read the Name)
+     Extra Vars                 = leave blank for this check
+     Tower Log Level            = full
+     Inventory                  = blank
+5. Click Generate Pipeline Script.
+6. Copy the exact strings for:
+     towerServer: '....'
+     towerCredentialsId: 'ucd_1369_ebs'
+
+Paste towerServer into Jenkinsfile environment TOWER_NAME.
+If the generated name is 'Tower A00M1DNP' (or OCR-like AhXMIDNP),
+use that exact string. The connection-test Jenkinsfile uses
+A00M1DNP without a prefix — both are valid only if they match
+Manage Jenkins → Ansible Tower → Name.
+
+Agent label on the generated snippet is ansible. Keep it unless
+the job queues forever (PART 12).
+
+
+================================================================================
+PART 4 — CREATE JOB TEMPLATE GSSWeb-IIS-Deploy
+================================================================================
+Jenkins looks up GET /api/v2/job_templates/?name=GSSWeb-IIS-Deploy
+The name must match JOB_TEMPLATE exactly.
+
+The dummy template foo must stay as the connection test.
+Do not rename foo to GSSWeb-IIS-Deploy.
+
+
+OPTION A — Point a new template at ansible/deploy-artifacts.yml
+--------------------------------------------------------------
+Use this for the first dry_run. The playbook only prints extraVars
+on localhost. It does not copy into IIS.
+
+On Tower / AAP:
+
+1. Projects — same Git project that has this repo, or add this repo.
+   Playbook path: ansible/deploy-artifacts.yml
+   Sync the project.
+
+2. Inventories — Demo Inventory or localhost.
+   Do NOT attach DEV / SIT / CAT / PRD IIS hosts to this dry_run template.
+
+3. Templates → Add → Job Template
+     Name:         GSSWeb-IIS-Deploy
+     Job Type:     Run
+     Inventory:    Demo Inventory (or localhost)
+     Project:      the project from step 1
+     Playbook:     ansible/deploy-artifacts.yml
+     Extra Variables: (leave blank — Jenkins extraVars override)
+     Credentials:  none required for localhost debug
+   Save.
+
+4. Launch once by hand with extra vars pasted from:
+
+     docs/samples/tower-extra-vars-dev.yml
+
+   You want:
+
+     Artifact extraVars received: gssweb-iis.zip for DEV
+
+   If Launch fails, fix the project/playbook first.
+
+
+OPTION B — NIT already gave an IIS / Windows Job Template
+---------------------------------------------------------
+1. Templates — find the GSSWeb / IIS Copy Files template.
+2. Copy the exact Name (or numeric ID).
+3. Put that Name in Jenkins JOB_TEMPLATE.
+4. Do not use a database, Tomcat, or MSI template.
+5. First Jenkins run still uses DEPLOY_MODE=dry_run if that
+   template honors extraVars.deploy_mode. If it always copies
+   files, wait for PART 9 and NIT connectivity.
+
+If you cannot create templates:
+  Email NIT and ask:
+
+    Please create a non-production Job Template named
+    GSSWeb-IIS-Deploy on tower A00M1DNP for EBS job
+    app/1369/Deploy/GSS Web Deploy.
+    First version may point at ansible/deploy-artifacts.yml
+    (localhost extraVars debug). Later: IIS Copy Files into
+    C:\inetpub\wwwroot\GSSWeb as ucd_1369_ebs.
+    Do not attach CAT/PRD inventories yet.
+
+
+================================================================================
+PART 5 — CREATE THE JENKINS DEPLOY JOB
+================================================================================
+1. Breadcrumb: Applications / 1369 - GSS.
+2. If a Deploy folder exists, open it (same idea as Build).
+   If not, stay on 1369 - GSS.
+3. New Item.
+4. Name:  GSS Web Deploy
+5. Type:  Pipeline
+6. Copy from: leave blank (do not copy Ansible Connection Test —
+   that job has the invalid-credential step).
+7. OK.
+
+Do NOT:
+  - Create this inside app/1369/Build (that folder is artifacts only)
+  - Add a second Ansible Tower step with a bad password
+  - Click Build Now yet
+
+
+================================================================================
+PART 6 — PASTE THE JENKINSFILE
+================================================================================
+1. Job → Configure.
+2. Definition: Pipeline script.
+3. Paste the whole file:
+
+     jenkins/Jenkinsfile.ansible-tower-deploy
+
+4. Swap environment { } placeholders:
+
+     TOWER_NAME          = the towerServer string from PART 3
+     TOWER_CREDENTIAL_ID = ucd_1369_ebs
+     (leave ARTIFACT_ZIP / IIS_* unless NIT gave different names)
+
+5. Confirm parameters defaults:
+
+     ENVIRONMENT   = DEV
+     UPSTREAM_JOB  = app/1369/Build/GSS Web Build
+     JOB_TEMPLATE  = GSSWeb-IIS-Deploy
+     DEPLOY_MODE   = dry_run
+     TOWER_INVENTORY blank
+
+6. Agent label ansible (already in the file). Swap to deploy
+   only if EBS banner / queue requires it.
+
+7. Save.
+
+Copy Artifact plugin: this job calls copyArtifacts. If Save / first
+build says "No such DSL method 'copyArtifacts'", ask Jenkins to
+install the Copy Artifact plugin. Until then you cannot pull the zip.
+
+
+================================================================================
+PART 7 — BUILD NOW (DEV, dry_run)
+================================================================================
+1. Job page → Build with Parameters (or Build Now).
+2. Set:
+
+     ENVIRONMENT      = DEV
+     ARTIFACT_VERSION = (blank = lastSuccessful, or the number from PART 1)
+     JOB_TEMPLATE     = GSSWeb-IIS-Deploy
+     DEPLOY_MODE      = dry_run
+
+3. Build. Wait until the ball stops blinking.
+4. Open Console Output.
+
+You should see, in order:
+
+  Copying artifacts/gssweb-iis.zip from app/1369/Build/GSS Web Build
+  Artifact ready: incoming/artifacts/gssweb-iis.zip
+  Beginning Ansible Tower Run on Tower A00M1DNP
+  Tower extraVars:   (YAML with environment_name, artifact_zip, artifact_url)
+  Job ID / playbook output from Tower
+  Artifact extraVars received: gssweb-iis.zip for DEV
+
+Do not set ENVIRONMENT=PRD.
+Do not set JOB_TEMPLATE=foo.
+Do not set DEPLOY_MODE=apply on this first run.
+
+
+================================================================================
+PART 8 — DECIDE PASS / FAIL
+================================================================================
+PASS for this notepad (artifact extraVars reached Tower):
+
+  Copy artifacts stage found gssweb-iis.zip
+  Ansible stage launched GSSWeb-IIS-Deploy
+  Console / Tower log prints the extraVars (zip name, DEV, version)
+  Job ball SUCCESS
+  IIS site was NOT changed (dry_run)
+
+FAIL — stop and use PART 12:
+
+  copyArtifacts / zip missing
+    GSS Web Build has no artifacts. Repeat PART 1.
+
+  JOB_TEMPLATE=foo is the dummy connection-test template
+    You left the screenshot default. Change to GSSWeb-IIS-Deploy.
+
+  Unable to get any results when looking up GSSWeb-IIS-Deploy
+    Template name mismatch, wrong organization, or the Jenkins
+    Tower user cannot see it. Grant Access on the template.
+
+  Username/password invalid
+    ucd_1369_ebs is wrong in Jenkins Credentials, or you pointed
+    towerCredentialsId at a different ID. PART 3.
+
+  No such DSL method ansibleTower
+    Ansible Tower plugin missing on this controller. The sample
+    connection-test job already uses it — you may be on a different
+    Jenkins. Stay on ebs.usps.gov.
+
+  No such DSL method copyArtifacts
+    Copy Artifact plugin missing. Ask Jenkins team.
+
+  Dry-run OK but you expected files on IIS
+    Correct. apply is PART 9.
+
+
+================================================================================
+PART 9 — apply (ONLY AFTER NIT CONNECTIVITY)
+================================================================================
+NIT said they can see the UCD account and are confirming
+Ansible → server connectivity (NCRB if needed).
+
+Do not run apply until:
+
+  [ ] PART 8 dry_run is green
+  [ ] NIT confirmed WinRM / connectivity to the DEV Windows host
+  [ ] Job Template GSSWeb-IIS-Deploy (or the NIT IIS name) uses a
+      DEV inventory, not Demo/localhost
+  [ ] Playbook is the NIT IIS Copy Files template, not
+      ansible/deploy-artifacts.yml
+  [ ] ucd_1369_ebs can win_ping that host
+
+Then:
+
+1. Put the NIT template name in JOB_TEMPLATE if it is not
+   GSSWeb-IIS-Deploy.
+2. Build with Parameters:
+
+     ENVIRONMENT      = DEV
+     DEPLOY_MODE      = apply
+     TOWER_INVENTORY  = (DEV inventory name, or blank if the
+                         template already pins it)
+
+3. On the Windows host, spot-check IIS_PHYSICAL against the zip
+   (DLL timestamp or a version file).
+4. Open the DEV URL.
+
+ansible/deploy-artifacts.yml will FAIL on deploy_mode=apply on
+purpose. That playbook is extraVars-only. apply needs the NIT
+IIS template.
+
+Do not apply against SIT until DEV is green.
+Do not apply against CAT/PRD (PART 10).
+
+
+================================================================================
+PART 10 — CAT / PRD STOP
+================================================================================
+The Jenkinsfile stage Guard CAT/PRD calls error() for
+ENVIRONMENT in CAT / PRD / PROD.
+
+FY26: generate a Change Request with the deploy-request payload
+first. This notepad does not create that CR.
+
+Do not remove the guard to "just test PRD".
+
+
+================================================================================
+PART 11 — OPTIONAL: CALL THIS JOB FROM THE BUILD JOB
+================================================================================
+Only after PART 8 is green. Do not add this on day one.
+
+From a caller pipeline (same pattern as
+jenkins/Jenkinsfile.caller-test):
+
+  build job: 'app/1369/Deploy/GSS Web Deploy',
+        wait: true,
+        parameters: [
+          string(name: 'ENVIRONMENT', value: 'DEV'),
+          string(name: 'ARTIFACT_VERSION', value: "${env.BUILD_NUMBER}"),
+          string(name: 'DEPLOY_MODE', value: 'dry_run')
+        ]
+
+Keep GSS Web Build itself deploy-free. Call Deploy from a
+separate orchestrator if you need build-then-deploy.
+
+
+================================================================================
+PART 12 — TROUBLESHOOTING
+================================================================================
+Unable to get any results when looking up GSSWeb-IIS-Deploy
+  Name mismatch (space, case). Template is a Workflow — this
+  Jenkinsfile sets templateType: 'job'. Jenkins Tower user cannot
+  see the organization. Grant Access.
+
+JOB_TEMPLATE=foo error from this Jenkinsfile
+  Intentional. foo does not deploy the zip. PART 4.
+
+copyArtifacts failed / not found
+  UPSTREAM_JOB full name is wrong. Use app/1369/Build/GSS Web Build
+  (folder job names include the folder). Permission: the Deploy
+  job must be allowed to copy from the Build job.
+
+incoming/artifacts/gssweb-iis.zip missing
+  Filter is artifacts/*. The Build job must archive artifacts/*
+  (jenkins/Jenkinsfile.gss-web-build already does).
+
+Queued forever
+  Label ansible matches no node. Swap agent { label 'ansible' }
+  to deploy or any, per the EBS banner on the Deploy folder.
+
+Username/password invalid
+  Credential ID ucd_1369_ebs is not a Tower username/password
+  Jenkins can use, or the secret is wrong. NIT can see the UCD
+  account in Ansible; Jenkins still needs the matching Credential.
+
+The item GSSWeb-IIS-Deploy is not unique
+  Two templates with that name. Rename one, or put the numeric
+  ID in JOB_TEMPLATE.
+
+Connection reset / 503
+  Jenkins → Tower network. Retry once. Then Jenkins + NIT.
+
+apply ran deploy-artifacts.yml and failed
+  Expected. Switch the Job Template playbook to the NIT IIS
+  template before DEPLOY_MODE=apply.
+
+I copied into C:\\inetpub from the Jenkins agent
+  Wrong. Remove any bat Copy-Item to IIS from this job.
+  Ansible Tower does the deploy, on the Windows host, as
+  ucd_1369_ebs.
+
+
+================================================================================
+CHECKLIST
+================================================================================
+[ ] GSS Web Build has artifacts/gssweb-iis.zip on a green build
+[ ] Ansible Connection Test Box 1 is clean (foo stays there)
+[ ] Pipeline Syntax towerServer + ucd_1369_ebs copied into the Jenkinsfile
+[ ] Job Template GSSWeb-IIS-Deploy exists (not foo)
+[ ] New Pipeline job GSS Web Deploy pasted from
+    jenkins/Jenkinsfile.ansible-tower-deploy
+[ ] First run: ENVIRONMENT=DEV, DEPLOY_MODE=dry_run
+[ ] Console shows extraVars and Tower "Artifact extraVars received"
+[ ] IIS was not changed on dry_run
+[ ] Did NOT set JOB_TEMPLATE=foo
+[ ] Did NOT run CAT/PRD
+[ ] apply only after NIT confirms Ansible → server connectivity
+
+
+================================================================================
+RELATED FILES
+================================================================================
+  jenkins/Jenkinsfile.ansible-tower-deploy
+      Paste into the new Pipeline job (this notepad)
+
+  ansible/deploy-artifacts.yml
+      Localhost extraVars playbook for Job Template GSSWeb-IIS-Deploy
+
+  docs/samples/tower-extra-vars-dev.yml
+      Sample extraVars (same keys Jenkins sends)
+
+  jenkins/Jenkinsfile.gss-web-build
+  docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
+      Upstream zip
+
+  jenkins/Jenkinsfile.ansible-connection-test
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+      Dummy foo first
+
+  docs/fixes/POC-JENKINS-ANSIBLE-AWS-GSS.txt
+      POC 1A is this pattern (Jenkins zip, Ansible copy)
+
+  docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
+      PREVIOUS process (Jenkins built AND copied into localhost IIS)
+
+
+================================================================================
+END
+================================================================================

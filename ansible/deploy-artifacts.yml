@@ -1,0 +1,87 @@
+---
+# Job Template playbook for Jenkins ansibleTower extraVars.
+#   jenkins/Jenkinsfile.ansible-tower-deploy
+#
+# Jenkins looks up an Ansible Tower Job Template named GSSWeb-IIS-Deploy
+# (not "foo") on tower A00M1DNP and passes extraVars for the GSS Web zip.
+#
+# This playbook does NOT copy files into IIS and does NOT touch Windows
+# hosts. It proves Tower received the artifact extraVars. Point the
+# Job Template at the NIT IIS / Windows template (or ansible/deploy-iis.yml
+# on the jenkins-ansible-iis branch) when you are ready to apply.
+#
+# STEPS: docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+#
+# Syntax check:
+#   ansible-playbook --syntax-check ansible/deploy-artifacts.yml
+#
+# Dry run with the sample extraVars:
+#   ansible-playbook ansible/deploy-artifacts.yml \
+#     --extra-vars "@docs/samples/tower-extra-vars-dev.yml"
+
+- name: Receive GSSWeb artifact extraVars from Ansible Tower
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars:
+    environment_name: ""
+    artifact_zip: gssweb-iis.zip
+    artifact_rel: artifacts/gssweb-iis.zip
+    artifact_version: ""
+    artifact_url: ""
+    upstream_job: app/1369/Build/GSS Web Build
+    deploy_mode: dry_run
+    iis_site_name: GSSWeb
+    iis_app_pool: GSSWeb
+    iis_physical: C:/inetpub/wwwroot/GSSWeb
+    allow_cat_prd: false
+
+  tasks:
+    - name: Show extraVars received from Jenkins ansibleTower
+      ansible.builtin.debug:
+        msg:
+          - "environment_name={{ environment_name }}"
+          - "artifact_zip={{ artifact_zip }}"
+          - "artifact_rel={{ artifact_rel }}"
+          - "artifact_version={{ artifact_version }}"
+          - "artifact_url={{ artifact_url }}"
+          - "upstream_job={{ upstream_job }}"
+          - "deploy_mode={{ deploy_mode }}"
+          - "iis_site_name={{ iis_site_name }}"
+          - "iis_app_pool={{ iis_app_pool }}"
+          - "iis_physical={{ iis_physical }}"
+
+    - name: Require artifact extraVars
+      ansible.builtin.assert:
+        that:
+          - environment_name | length > 0
+          - artifact_zip | length > 0
+          - deploy_mode in ['dry_run', 'apply']
+        fail_msg: >-
+          Jenkins ansibleTower extraVars are missing environment_name,
+          artifact_zip, or deploy_mode. Paste jenkins/Jenkinsfile.ansible-tower-deploy
+          and do not leave extraVars: '' (the Pipeline Syntax screenshot).
+        success_msg: "Artifact extraVars received: {{ artifact_zip }} for {{ environment_name }}"
+
+    - name: Block CAT/PRD unless allow_cat_prd is true
+      ansible.builtin.fail:
+        msg: >-
+          CAT/PRD requires an approved Change Request. This Job Template
+          refused environment_name={{ environment_name }}.
+      when:
+        - environment_name | upper in ['CAT', 'PRD', 'PROD']
+        - not (allow_cat_prd | bool)
+
+    - name: Refuse apply on this localhost extraVars playbook
+      ansible.builtin.fail:
+        msg: >-
+          deploy_mode=apply is not implemented in ansible/deploy-artifacts.yml.
+          This playbook only proves extraVars. Point Job Template GSSWeb-IIS-Deploy
+          at the NIT IIS / Windows template (Windows inventory + WinRM as
+          ucd_1369_ebs), then re-run with DEPLOY_MODE=apply.
+      when: deploy_mode == 'apply'
+
+    - name: Dry-run complete
+      ansible.builtin.debug:
+        msg: "Tower extraVars contract OK for {{ environment_name }} {{ artifact_zip }} version {{ artifact_version }}. IIS was not changed."
+      when: deploy_mode == 'dry_run'

@@ -1,0 +1,207 @@
+// EBS job:  Applications / 1369 - GSS / Deploy / GSS Web Deploy
+// Full name: app/1369/Deploy/GSS Web Deploy
+//
+// DEPLOY ONLY. Copies artifacts/gssweb-iis.zip from GSS Web Build, then
+// launches Ansible Tower with extraVars for that zip.
+// Do NOT msbuild. Do NOT copy into localhost IIS from this Jenkins agent.
+//
+// Paste this whole file into a new Pipeline job
+// (Definition: Pipeline script). Swap PLACEHOLDERS first.
+// STEPS: docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+//
+// Pipeline Syntax screenshot (starting point, not a deploy):
+//   agent { label 'ansible' }
+//   ansibleTower(
+//       towerServer: '...',          // dropdown Name; often A00M1DNP
+//       towerCredentialsId: 'ucd_1369_ebs',
+//       templateType: 'job',
+//       jobTemplate: 'foo',          // connection-test dummy — swap this
+//       extraVars: '',               // empty in the screenshot — fill below
+//       towerLogLevel: 'full',
+//       inventory: ''                // blank = Job Template default
+//   )
+//
+// Requires Jenkins plugins: Ansible Tower, Copy Artifact.
+
+pipeline {
+    agent {
+        label 'ansible'
+        // Screenshot Pipeline Syntax used label ansible.
+        // EBS banner for Deploy jobs may say label deploy.
+        // If the job queues forever, swap to deploy (or the label NIT gave you).
+    }
+
+    options {
+        timestamps()
+        // Pasted script is not "Pipeline script from SCM".
+        skipDefaultCheckout()
+    }
+
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ['DEV', 'SIT', 'CAT', 'PRD'],
+            description: 'Target environment. CAT/PRD stop until a Change Request is approved.'
+        )
+        string(
+            name: 'UPSTREAM_JOB',
+            defaultValue: 'app/1369/Build/GSS Web Build',
+            description: 'Jenkins job that archived artifacts/gssweb-iis.zip'
+        )
+        string(
+            name: 'ARTIFACT_VERSION',
+            defaultValue: '',
+            description: 'Upstream build number. Blank = lastSuccessfulBuild'
+        )
+        string(
+            name: 'JOB_TEMPLATE',
+            defaultValue: 'GSSWeb-IIS-Deploy',
+            description: 'Tower Job Template name. Do NOT use foo (dummy connection test).'
+        )
+        choice(
+            name: 'DEPLOY_MODE',
+            choices: ['dry_run', 'apply'],
+            description: 'dry_run: Tower prints extraVars only. apply: real IIS copy (NIT template / Windows inventory).'
+        )
+        string(
+            name: 'TOWER_INVENTORY',
+            defaultValue: '',
+            description: 'Override Tower inventory name. Blank = template default (screenshot inventory: \'\')'
+        )
+    }
+
+    environment {
+        // --- PLACEHOLDERS (swap these to match Pipeline Syntax) ---
+        TOWER_NAME            = 'A00M1DNP'
+        // If Pipeline Syntax printed towerServer: 'Tower A00M1DNP' (or similar),
+        // paste that exact Name here. It must match Manage Jenkins → Ansible Tower.
+        TOWER_CREDENTIAL_ID   = 'ucd_1369_ebs'
+        ARTIFACT_ZIP          = 'gssweb-iis.zip'
+        ARTIFACT_REL          = 'artifacts/gssweb-iis.zip'
+        IIS_SITE_NAME         = 'GSSWeb'
+        IIS_APP_POOL          = 'GSSWeb'
+        IIS_PHYSICAL          = 'C:/inetpub/wwwroot/GSSWeb'
+        // ----------------------------------------------------------
+    }
+
+    stages {
+        stage('Guard CAT/PRD') {
+            when {
+                expression { return params.ENVIRONMENT in ['CAT', 'PRD', 'PROD'] }
+            }
+            steps {
+                echo "CAT/PRD requires an approved Change Request with the deploy-request payload."
+                error "Stop: do not launch Ansible Tower against ${params.ENVIRONMENT} from this job until the CR is approved. Re-run with ENVIRONMENT=DEV or SIT."
+            }
+        }
+
+        stage('Copy artifacts') {
+            steps {
+                echo "Copying ${env.ARTIFACT_REL} from ${params.UPSTREAM_JOB} version='${params.ARTIFACT_VERSION}'"
+                script {
+                    def selector = params.ARTIFACT_VERSION?.trim()
+                        ? specific(params.ARTIFACT_VERSION.trim())
+                        : lastSuccessful()
+                    copyArtifacts(
+                        projectName: params.UPSTREAM_JOB,
+                        filter: 'artifacts/*',
+                        target: 'incoming',
+                        fingerprintArtifacts: true,
+                        optional: false,
+                        selector: selector
+                    )
+                }
+                script {
+                    if (isUnix()) {
+                        sh '''
+                            set -eu
+                            zip="incoming/${ARTIFACT_REL}"
+                            if [ ! -f "$zip" ]; then
+                                echo "ERROR: $zip is missing after copyArtifacts."
+                                echo "Open ${UPSTREAM_JOB} last successful build Artifacts and confirm artifacts/gssweb-iis.zip exists."
+                                ls -la incoming artifacts incoming/artifacts 2>/dev/null || true
+                                exit 1
+                            fi
+                            ls -l "$zip"
+                            echo "Artifact ready: $zip"
+                        '''
+                    } else {
+                        bat '''
+                            if not exist "incoming\\%ARTIFACT_REL%" (
+                                echo ERROR: incoming\\%ARTIFACT_REL% is missing after copyArtifacts.
+                                dir /s incoming
+                                exit /b 1
+                            )
+                            dir "incoming\\%ARTIFACT_REL%"
+                            echo Artifact ready: incoming\\%ARTIFACT_REL%
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Ansible') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Job Template=${params.JOB_TEMPLATE} credential=${env.TOWER_CREDENTIAL_ID} env=${params.ENVIRONMENT} mode=${params.DEPLOY_MODE}"
+                script {
+                    if (params.JOB_TEMPLATE?.trim() == 'foo') {
+                        error('JOB_TEMPLATE=foo is the dummy connection-test template. It does not deploy the zip. Create / request Job Template GSSWeb-IIS-Deploy (PART 5) and re-run.')
+                    }
+
+                    def version = params.ARTIFACT_VERSION?.trim()
+                    if (!version) {
+                        version = env.COPYARTIFACT_BUILD_NUMBER_APP_1369_BUILD_GSS_WEB_BUILD ?: 'lastSuccessful'
+                    }
+
+                    def jenkinsUrl = env.JENKINS_URL ?: ''
+                    if (jenkinsUrl && !jenkinsUrl.endsWith('/')) {
+                        jenkinsUrl = "${jenkinsUrl}/"
+                    }
+                    def artifactUrl = "${jenkinsUrl}job/app/job/1369/job/Build/job/GSS%20Web%20Build/${version}/artifact/${env.ARTIFACT_REL}"
+
+                    def extra = """---
+environment_name: ${params.ENVIRONMENT}
+artifact_zip: ${env.ARTIFACT_ZIP}
+artifact_rel: ${env.ARTIFACT_REL}
+artifact_version: '${version}'
+artifact_url: '${artifactUrl}'
+upstream_job: '${params.UPSTREAM_JOB}'
+deploy_mode: ${params.DEPLOY_MODE}
+iis_site_name: ${env.IIS_SITE_NAME}
+iis_app_pool: ${env.IIS_APP_POOL}
+iis_physical: '${env.IIS_PHYSICAL}'
+"""
+                    echo "Tower extraVars:\n${extra}"
+
+                    def towerArgs = [
+                        towerServer        : env.TOWER_NAME,
+                        towerCredentialsId : env.TOWER_CREDENTIAL_ID,
+                        templateType       : 'job',
+                        jobTemplate        : params.JOB_TEMPLATE,
+                        extraVars          : extra,
+                        towerLogLevel      : 'full',
+                        importTowerLogs    : true,
+                        verbose            : true,
+                        async              : false
+                    ]
+                    if (params.TOWER_INVENTORY?.trim()) {
+                        towerArgs.inventory = params.TOWER_INVENTORY.trim()
+                    }
+
+                    ansibleTower(towerArgs)
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Ansible Tower launched ${params.JOB_TEMPLATE} for ${params.ENVIRONMENT} with ${env.ARTIFACT_ZIP}."
+            echo "dry_run prints extraVars only. apply requires the NIT IIS / Windows template and inventory."
+        }
+        failure {
+            echo "Deploy failed. See docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt PART 8 / PART 12."
+        }
+    }
+}

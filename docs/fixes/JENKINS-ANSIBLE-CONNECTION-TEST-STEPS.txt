@@ -400,10 +400,14 @@ Still required before a real GSSWeb IIS deploy
       Application: GSSWeb (classic ASP.NET Web Forms / IIS)
       Deploy type: Copy Files into IIS (not MSI, not Tomcat)
   [ ] Attend DevSecOps Daily Working Session (10:30 EST) if needed
-  [ ] Then follow the IIS deploy notepad (Jenkins CI zip + Ansible)
+  [ ] Then follow the Tower deploy notepad (Jenkins zip + ansibleTower extraVars):
+
+        docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+        jenkins/Jenkinsfile.ansible-tower-deploy
 
 Do not run ansible/deploy-iis.yml against CAT/PRD.
 Do not use the old GSSWebIIS localhost job as the enterprise deploy.
+Do not reuse Job Template foo to deploy the zip.
 
 
 ================================================================================
@@ -498,8 +502,12 @@ RELATED FILES
   jenkins/Jenkinsfile.ansible-connection-test
       Optional Pipeline copy of the two credential checks
 
+  docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+      NEXT notepad: copy GSS Web Build zip, ansibleTower extraVars
+      Job Template GSSWeb-IIS-Deploy (not foo)
+
   docs/fixes/JENKINS-ANSIBLE-IIS-WINDOWS-STEPS.txt
-      NEXT notepad: Jenkins CI zip + Ansible IIS deploy
+      Lab ansible-playbook IIS path
       (on the jenkins-ansible-iis branch until it is merged)
 
   docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt

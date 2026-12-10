@@ -1,0 +1,21 @@
+---
+# Sample extraVars for jenkins/Jenkinsfile.ansible-tower-deploy
+# and ansible/deploy-artifacts.yml. Same keys Jenkins passes to Tower.
+#
+# Usage:
+#   ansible-playbook ansible/deploy-artifacts.yml \
+#     --extra-vars "@docs/samples/tower-extra-vars-dev.yml"
+#
+# Do not put Tower passwords or ucd_1369_ebs secrets in this file.
+
+environment_name: DEV
+artifact_zip: gssweb-iis.zip
+artifact_rel: artifacts/gssweb-iis.zip
+artifact_version: "1"
+artifact_url: "https://ebs.usps.gov/job/app/job/1369/job/Build/job/GSS%20Web%20Build/lastSuccessfulBuild/artifact/artifacts/gssweb-iis.zip"
+upstream_job: app/1369/Build/GSS Web Build
+deploy_mode: dry_run
+iis_site_name: GSSWeb
+iis_app_pool: GSSWeb
+iis_physical: C:/inetpub/wwwroot/GSSWeb
+allow_cat_prd: false

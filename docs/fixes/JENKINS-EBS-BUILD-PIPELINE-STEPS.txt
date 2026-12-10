@@ -481,6 +481,10 @@ RELATED FILES
   docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
       Credential test before any deploy
 
+  docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
+  jenkins/Jenkinsfile.ansible-tower-deploy
+      NEXT: copy this zip and launch Ansible Tower with extraVars
+
   docs/fixes/JENKINS-GSSWEB-IIS-PIPELINE.txt
       PREVIOUS laptop job (build AND copy into localhost IIS)
 
