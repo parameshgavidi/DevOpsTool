@@ -1,0 +1,148 @@
+================================================================================
+WHAT YOU GOT — OFFICIAL DEPLOY REQUEST (WINDOWS BATCH SAMPLE)
+File: docs/deploy-request/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+Folder index: docs/deploy-request/README.txt
+
+Email subject:  Sample deploy request for windows batch
+This is the REAL EBS JSON shape. Use these field names.
+It is NOT a GSSWeb IIS sample. It is jpetstore EIR 9999, CAT,
+Windows batch. You copy the SHAPE and swap GSS values.
+
+Clean JSON (the email had a trailing comma after start_server;
+that comma is illegal JSON — do not paste it into Jenkins):
+
+  docs/deploy-request/deploy-request-official-windows-batch.json
+
+GSS 1369 copies using the same keys:
+
+  docs/deploy-request/deploy-request-dev.json
+  docs/deploy-request/deploy-request-sit.json
+  docs/deploy-request/deploy-request-cat.json
+  docs/deploy-request/deploy-request-prd.json
+
+Beginner Q&A (who / where / how):
+
+  docs/deploy-request/DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
+================================================================================
+
+
+FIELD BY FIELD (from the email)
+-------------------------------
+eir_number
+  Their sample:  "9999"
+  Yours:         "1369"
+  Who fills it:  you (it never changes for GSS)
+
+rb_name
+  Their sample:  "9999-jpetstore"
+  Pattern:       {eir}-{application}
+  Yours:         ask JFrog / Jenkins what the Release Bundle is
+                 named. Starter guess: "1369-gssweb"
+  Who creates it: Jenkins / Artifactory when CI publishes
+
+rb_version
+  Their sample:  "6.1"
+  Yours:         the version of THAT bundle in Artifactory
+                 (not the Jenkins build number unless they match)
+  Who fills it:  you, each run, after CI is green
+
+rb_manifest_location
+  Their sample:
+    gov/usps/eir9999/deploy_manifest/6.1/deploy_manifest-6.1.json
+  Pattern:
+    gov/usps/eir{EIR}/deploy_manifest/{version}/deploy_manifest-{version}.json
+  This is the RECIPE path in Artifactory (step 2 on the FY26 page).
+  Who uploads it: Jenkins CI. Who types the path: you, from Artifactory.
+
+target_env
+  Their sample:  "cat"
+  Allowed:       lowercase env the EBS job expects
+                 (dev / sit / cat / prd — confirm with Jenkins)
+  CAT/PRD still need a Change Request. The sample being "cat"
+  does not mean you skip the CR.
+
+deployment_components
+  Ordered list. Pipeline runs them TOP TO BOTTOM.
+  Their sample order:
+    1. app_windows + stop_server.json     stop first
+    2. db_jpetstore                       database
+    3. app_windows + deploy_cmp1.json     batch piece 1
+    4. app_windows + deploy_cmp2.json
+    5. app_windows + deploy_cmp3.json
+    6. app_windows + start_server.json    start last
+
+  Each item:
+    name            component type NIT registered
+                    app_windows = Windows app
+                    db_jpetstore = that app's DB
+    manifest_name   small JSON in Artifactory for THAT step
+                    (stop_server.json, deploy_cmp1.json, ...)
+    deploy_env      instance / host group (their sample: dev-0001)
+    service_zone    network zone list (their sample: SZ00001)
+
+  db_jpetstore had ONLY "name". DB may not need the Windows fields.
+
+to_addr
+  Their sample used one person's mail. Put YOUR team notify
+  address, not that sample address.
+
+
+WHAT THIS MEANS FOR GSSWEB
+--------------------------
+This email is "windows batch" (stop → db → cmp1/2/3 → start).
+GSSWeb is IIS Copy Files. Do not copy stop_server / deploy_cmp1
+as if they were GSSWeb.
+
+Ask NIT / Mahmoud for GSS (EIR 1369):
+
+  1. rb_name for GSSWeb (and GSS API / MSI / Database if separate)
+  2. Exact deployment_components list and order
+     (IIS Copy Files — not Tomcat, not this batch cmp list)
+  3. deploy_env value for DEV (like their dev-0001)
+  4. service_zone for those hosts (like SZ00001)
+  5. to_addr your team must use
+
+Until those five answers exist, you can:
+  - paste the official JSON shape into a text file (done)
+  - fill eir_number = 1369
+  - keep REPLACE_WITH_* on the NIT-owned fields
+  - still run Ansible Connection Test (foo) — no request needed
+  - NOT submit this JSON to CAT
+
+
+WHO / WHERE / HOW (updated with this sample)
+--------------------------------------------
+Who creates the request JSON?
+  You, each deploy. Mahmoud sent a SAMPLE. He does not fill 1369.
+
+Where do you create it?
+  A JSON file you paste as the Deploy pipeline parameter
+  (FY26: pipeline receives DEPLOY_REQUEST).
+  Manifest files named in rb_manifest_location and manifest_name
+  live in Artifactory under gov/usps/eir{EIR}/...
+
+How?
+  1. Copy docs/deploy-request/deploy-request-dev.json
+  2. Set eir_number 1369, target_env dev
+  3. After CI: fill rb_name, rb_version, rb_manifest_location
+     from Artifactory (same three fields the FY26 page named)
+  4. Fill deployment_components from NIT, not from jpetstore
+  5. Set to_addr to your team
+  6. DEV/SIT: paste into the EBS Deploy job
+  7. CAT/PRD: same JSON, Change Request first (sample was cat)
+
+
+CHECKLIST
+---------
+[ ] Saved a copy of the email JSON (trailing comma removed)
+[ ] Understand 9999 / jpetstore / cat is THEIR example
+[ ] eir_number will be 1369
+[ ] Asked NIT for GSS component names, deploy_env, service_zone
+[ ] Did not paste stop_server.json / deploy_cmp1 as GSSWeb IIS
+[ ] Did not use the sample to_addr for GSS
+[ ] CAT/PRD still need a Change Request
+
+
+================================================================================
+END
+================================================================================

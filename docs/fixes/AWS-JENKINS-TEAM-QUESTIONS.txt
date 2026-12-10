@@ -138,6 +138,15 @@ PART E — SECRETS, MSI, SQL ORDER
 27. Can onboarding give a deploy_manifest / deploy_request sample
     for each type we support? (IIS Copy Files, MSI, SQL)
 
+    UPDATE: we have an official Deploy Request sample for Windows
+    batch (jpetstore EIR 9999, keys eir_number / rb_name / rb_version /
+    rb_manifest_location / target_env / deployment_components / to_addr).
+    See docs/deploy-request/README.txt
+    (official sample: DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt)
+    Still need: GSSWeb IIS Copy Files component list (not stop_server /
+    deploy_cmp1), deploy_env, service_zone, and the deploy_manifest.json
+    schema that lives at rb_manifest_location.
+
 
 ================================================================================
 PART F — AZURE (only if we also deploy to Azure)
