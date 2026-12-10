@@ -27,13 +27,48 @@ Official pipeline order from that page:
      using Release Bundle Name, Version, and Manifest Location
      from the request.
 
-Starter JSON (draft until NIT gives the official schema):
 
-  docs/samples/deploy-manifest-gssweb.json
+WHAT YOU GOT (Mahmoud — Sample deploy request for windows batch)
+----------------------------------------------------------------
+That email is the REAL Deploy Request JSON shape. Use these keys:
+
+  eir_number
+  rb_name
+  rb_version
+  rb_manifest_location
+  target_env
+  deployment_components[]   name, manifest_name, deploy_env, service_zone
+  to_addr
+
+Transcribed (trailing comma after start_server removed — that comma
+is illegal JSON):
+
+  docs/samples/deploy-request-official-windows-batch.json
+
+Field-by-field + who fills each one:
+
+  docs/fixes/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+
+GSS 1369 copies with the same keys (REPLACE_WITH_* until NIT answers):
+
   docs/samples/deploy-request-dev.json
   docs/samples/deploy-request-sit.json
   docs/samples/deploy-request-cat.json
   docs/samples/deploy-request-prd.json
+
+Three things that email is NOT:
+  1. Not GSSWeb. It is jpetstore, EIR 9999, Windows batch
+     (stop_server → db → deploy_cmp1/2/3 → start_server).
+     GSSWeb is IIS Copy Files. Do not paste their cmp list as ours.
+  2. Not a Deploy Manifest. rb_manifest_location POINTS at the
+     recipe. The recipe file itself is still unpublished for GSS.
+  3. Not permission to CAT. Their sample used "target_env": "cat".
+     CAT/PRD still need a Change Request.
+
+Starter manifest (still draft — NIT has not sent deploy_manifest.json
+field names the way they sent this request):
+
+  docs/samples/deploy-manifest-gssweb.json
 
 Do not put passwords in these files.
 ================================================================================
@@ -48,10 +83,14 @@ Deploy Manifest (recipe) — created ONCE per application
   Who drafts it:  YOU (GSS app / BPL team). You know IIS vs MSI
                   vs API vs Database.
   Who owns the
-  official shape: DevSecOps / NIT. They may give a template or
-                  required field names. Use our sample until they do.
+  official shape: DevSecOps / NIT. They sent the REQUEST sample.
+                  They have not yet sent the GSS IIS MANIFEST
+                  sample. Use our draft until they do.
   Who uploads it: Jenkins CI (with the zip), not you by hand in
-                  Tower. Artifactory stores it next to the artifact.
+                  Tower. Artifactory stores it at the path the
+                  request later puts in rb_manifest_location:
+                    gov/usps/eir{EIR}/deploy_manifest/{ver}/
+                    deploy_manifest-{ver}.json
 
 Deploy Request (ticket) — created EVERY deploy
   DEV / SIT:      YOU (or whoever clicks the Deploy job).
@@ -60,6 +99,8 @@ Deploy Request (ticket) — created EVERY deploy
                   Higher environments: "by ServiceNow".
                   You still FILL the JSON. You do not bypass the CR.
 
+Mahmoud's email is a SAMPLE. He does not fill eir_number 1369
+or GSS component names for you.
 NIT / Diane does NOT write your GSSWeb manifest for you.
 They give Ansible templates and confirm ucd_1369_ebs.
 You describe GSSWeb in the manifest (IIS Copy Files, zip name,
@@ -73,14 +114,17 @@ Not in Ansible Tower. Not in the Connection Test job.
 1. On your laptop / this Git repo (draft)
      docs/samples/deploy-manifest-gssweb.json
      docs/samples/deploy-request-dev.json
+     docs/samples/deploy-request-official-windows-batch.json
    Copy, edit, commit. This is practice.
 
 2. Official home of the Manifest
-     Artifactory, inside (or next to) the Release Bundle
-     with gssweb-iis.zip.
-     Jenkins Build / Sonar+Artifactory job uploads it.
-     Path is whatever NIT / JFrog onboarding says.
-     Until then: keep the JSON in Git so you can copy it.
+     Artifactory. Path pattern from the official request:
+       gov/usps/eir{EIR}/deploy_manifest/{version}/deploy_manifest-{version}.json
+     Example they sent:
+       gov/usps/eir9999/deploy_manifest/6.1/deploy_manifest-6.1.json
+     Yours will look like:
+       gov/usps/eir1369/deploy_manifest/{ver}/deploy_manifest-{ver}.json
+     Jenkins Build / Sonar+Artifactory job uploads it with the zip.
 
 3. Official home of the Request
      DEV / SIT:  input to the EBS Deploy pipeline
@@ -103,69 +147,113 @@ A. Manifest (do this once, then only when components change)
   1. Copy docs/samples/deploy-manifest-gssweb.json
   2. Fill application, artifact name, IIS site / pool / path.
   3. Ask DevSecOps: "Is this the official field list?"
-     If they send a sample, use THEIRS and map our values in.
+     They sent the REQUEST. Still ask for the MANIFEST JSON
+     that lives at rb_manifest_location (and the small files
+     named in manifest_name: stop_server.json etc. in their
+     sample — GSS will have different names).
   4. Add the file to the Build job so it uploads with the zip
      (sibling GSS * Build / Artifactory jobs already upload;
       GSS Web Build currently archives
       artifacts/build-manifest.json — that is a BUILD receipt,
       not yet the FY26 deploy_manifest.json. Different file.)
   5. After a green CI run, open Artifactory and confirm
-     deploy_manifest.json (or the name NIT gave) is there
+     deploy_manifest.json is at
+     gov/usps/eir1369/deploy_manifest/{ver}/...
      with the zip.
 
 B. Request (do this every DEV deploy)
 
   1. Copy docs/samples/deploy-request-dev.json
-  2. Put the REAL version (Jenkins build number or Artifactory
-     version), not {{BUILD_NUMBER}}.
-  3. Set environment = DEV
-  4. Point deployManifest / releaseBundle at what CI published.
-  5. For the first tests, feed it the way the Deploy job expects:
+     (shape already matches Mahmoud's email)
+  2. eir_number stays "1369"
+  3. target_env = "dev" for the first tests
+     (their sample used "cat" — do not copy that for GSS yet)
+  4. After CI is green, copy from Artifactory:
+       rb_name
+       rb_version
+       rb_manifest_location
+  5. Fill deployment_components from NIT for GSS IIS.
+     Do NOT copy stop_server / deploy_cmp1 / db_jpetstore.
+  6. to_addr = YOUR team mailbox, not the sample address.
+  7. For the first tests, feed it the way the Deploy job expects:
        - Jenkins parameter, OR
        - extraVars on ansibleTower, OR
        - file the pipeline reads
      Ask the Jenkins team which one EBS uses (question 27 in
      docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt).
-  6. Run the Deploy job (DEV only).
-  7. For CAT/PRD: same JSON with environment CAT or PRD and
-     changeRequestRequired true. Generate the CR first.
+  8. Run the Deploy job (DEV only).
+  9. For CAT/PRD: same JSON with target_env "cat" or "prd".
+     Generate the Change Request first.
      Do not click Deploy to PRD from Jenkins alone.
 
 
 Q4 — WHAT INFORMATION DO WE NEED?
 ---------------------------------
-From the FY26 page:
+From the FY26 page, now mapped to the official request keys:
 
-  Manifest (blueprint — what / how)
+  Manifest (blueprint — what / how)  — still waiting on NIT schema
     - every deployable component (GSS Web IIS, API, MSI, Database)
     - how they relate (order if SQL must run before IIS)
     - how each one deploys (Copy Files vs MSI vs SQL)
     - what is allowed in DEV / SIT / CAT / PRD
+    - uploaded to rb_manifest_location
+    - plus the small per-step files named in manifest_name
 
-  Request (this run — which / where)
-    - which components to deploy this time (maybe only GSS Web)
-    - which environment (DEV, SIT, CAT, PRD)
-    - overrides / extra parameters
-    - pointers so the pipeline can find the recipe:
-        Release Bundle Name
-        Version
-        Manifest Location in Artifactory
+  Request (this run — which / where)  — keys from Mahmoud's email
+
+    Official key               What it is                 GSS 1369
+    -------------------------  -------------------------  -------------------------
+    eir_number                 EIR                        "1369"
+    rb_name                    Release Bundle name        ask JFrog; guess
+                                                          "1369-gssweb"
+    rb_version                 that bundle's version      from Artifactory
+                                                          (their sample: "6.1")
+    rb_manifest_location       Artifactory path of the    gov/usps/eir1369/
+                               recipe JSON                deploy_manifest/{ver}/
+                                                          deploy_manifest-{ver}.json
+    target_env                 this run's environment     "dev" first
+                                                          (sample was "cat")
+    deployment_components[]    ordered steps              NIT must name GSS IIS
+      .name                    component type             sample: "app_windows"
+      .manifest_name           step JSON in Artifactory   sample: stop_server.json
+                                                          NOT our IIS step name
+      .deploy_env              instance / host group      sample: "dev-0001"
+      .service_zone            network zone list          sample: ["SZ00001"]
+    to_addr                    notify email               YOUR team, not the
+                                                          sample person's mail
+
+Their Windows-batch order (do not treat as GSSWeb IIS):
+
+    1. app_windows  stop_server.json     stop first
+    2. db_jpetstore                      database (name only)
+    3. app_windows  deploy_cmp1.json
+    4. app_windows  deploy_cmp2.json
+    5. app_windows  deploy_cmp3.json
+    6. app_windows  start_server.json    start last
 
 Fill this table before you write JSON:
 
   Application name          GSSWeb
   EIR                       1369
-  Component(s) this run     gssweb-iis  (add API / MSI / DB later)
-  Deploy type               IIS Copy Files  (NOT Tomcat, NOT website MSI)
+  Official request keys     eir_number, rb_name, rb_version,
+                            rb_manifest_location, target_env,
+                            deployment_components, to_addr
+  Component(s) this run     NIT names for GSS IIS Copy Files
+                            (NOT stop_server / deploy_cmp1)
+  Deploy type               IIS Copy Files  (NOT Tomcat, NOT website MSI,
+                            NOT this Windows-batch cmp list)
   Artifact file             gssweb-iis.zip
-  Artifact version          (Jenkins build number, e.g. 42)
-  Artifactory repo / path   (from the upload job — ask Jenkins team)
-  Release Bundle name       (from JFrog — often GSSWeb-<version>)
-  Environment               DEV first
+  rb_version                (Artifactory Release Bundle version)
+  rb_manifest_location      gov/usps/eir1369/deploy_manifest/{ver}/...
+  rb_name                   (from JFrog — often 1369-gssweb)
+  target_env                dev first
+  deploy_env                (NIT — like their dev-0001)
+  service_zone              (NIT — like their SZ00001)
   IIS site / pool / path    GSSWeb / GSSWeb / C:\inetpub\wwwroot\GSSWeb
   Ansible Job Template      (NIT name — not foo)
   Service account           ucd_1369_ebs
   Hosts                     DEV Windows IIS host(s) NIT approved
+  to_addr                   GSS team notify address
   Change Request?           No for DEV/SIT. Yes for CAT/PRD.
 
 You already have some of this from:
@@ -173,39 +261,49 @@ You already have some of this from:
   ucd_1369_ebs            → account
   Ansible Connection Test → Tower works
   NIT template request    → how / which playbook
+  Mahmoud's email         → official REQUEST field names
 
 
 WHAT YOU DO THIS WEEK VS LATER
 ------------------------------
 This week (beginner, DEV):
   [ ] Read this file
-  [ ] Copy the two JSON samples
-  [ ] Fill version + DEV
+  [ ] Read docs/fixes/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+  [ ] Copy deploy-request-dev.json (official keys already in it)
+  [ ] Fill eir_number 1369 + target_env dev
+  [ ] Ask NIT: GSS IIS deployment_components, deploy_env, service_zone
+  [ ] Ask NIT: official deploy_manifest.json field names
+              (and the per-step manifest_name files)
   [ ] Ask Jenkins: where does the EBS Deploy job read DEPLOY_REQUEST?
-  [ ] Ask NIT: official deploy_manifest.json field names?
   [ ] Keep using dry_run until NIT IIS template exists
 
 Do not:
   [ ] Hand-type JSON into Tower Job Template foo
+  [ ] Copy 9999-jpetstore / stop_server / deploy_cmp1 as GSSWeb
+  [ ] Use the sample to_addr for GSS
   [ ] Deploy CAT/PRD with a request and no Change Request
+      (even though their sample said "cat")
   [ ] Put secrets in the JSON
   [ ] Invent Tomcat/WebSphere fields for GSSWeb
+  [ ] Paste the email JSON with the trailing comma after start_server
 
 
 HOW THE TWO FILES CONNECT
 -------------------------
-                 you write once
-                 ┌─────────────────────┐
-                 │  deploy_manifest.json│  blueprint
-                 │  (in Artifactory)    │
-                 └──────────▲──────────┘
-                            │  request points at name + version
-  you write per run         │
-  ┌─────────────────────────┴──────────┐
-  │  DEPLOY_REQUEST JSON               │
-  │  env=DEV  version=42  components=  │
-  │  gssweb-iis                        │
-  └─────────────────┬──────────────────┘
+                 Jenkins uploads once per version
+                 ┌──────────────────────────────────┐
+                 │  deploy_manifest.json            │  blueprint
+                 │  Artifactory path =              │
+                 │  rb_manifest_location            │
+                 └──────────────▲───────────────────┘
+                                │  request points at
+  you write per run             │  rb_name + rb_version +
+  ┌─────────────────────────────┴───────────────────┐
+  │  DEPLOY_REQUEST JSON  (Mahmoud's keys)          │
+  │  eir_number=1369  target_env=dev                │
+  │  rb_name / rb_version / rb_manifest_location    │
+  │  deployment_components = GSS IIS (from NIT)     │
+  └─────────────────┬───────────────────────────────┘
                     │  Jenkins Deploy job (DEV/SIT)
                     │  ServiceNow CR then same job (CAT/PRD)
                     v
@@ -217,9 +315,13 @@ HOW THE TWO FILES CONNECT
 
 RELATED FILES
 -------------
+  docs/fixes/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+  docs/samples/deploy-request-official-windows-batch.json
+      The email you got, cleaned, explained
+
   docs/samples/deploy-manifest-gssweb.json
   docs/samples/deploy-request-dev.json
-      Starter JSON for this notepad
+      Starter JSON for this notepad (request uses official keys)
 
   docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
       Makes the zip (not the FY26 manifest upload)
@@ -233,7 +335,8 @@ RELATED FILES
 
   docs/fixes/AWS-JENKINS-TEAM-QUESTIONS.txt  question 27
       Ask onboarding for official samples per type
-      (IIS Copy Files, MSI, SQL)
+      (IIS Copy Files, MSI, SQL). Request shape for Windows
+      batch is now known; GSS IIS component list is not.
 
 
 ================================================================================

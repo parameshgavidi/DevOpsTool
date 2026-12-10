@@ -627,9 +627,12 @@ RELATED FILES
       Paste to NITInfrastructureDesign@usps.gov (FY26 prereq 4)
 
   docs/fixes/DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
+  docs/fixes/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
   docs/samples/deploy-manifest-gssweb.json
+  docs/samples/deploy-request-official-windows-batch.json
   docs/samples/deploy-request-dev.json
-      Who / where / how / what for Deploy Manifest vs Request
+      Who / where / how / what. Request keys match Mahmoud's
+      Windows-batch sample (not our old invented field names).
 
   jenkins/Jenkinsfile.gss-web-build
   docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt

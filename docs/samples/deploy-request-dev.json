@@ -1,19 +1,16 @@
 {
-  "application": "GSSWeb",
-  "environment": "DEV",
-  "action": "deploy",
-  "releaseBundle": "GSSWeb-{{BUILD_NUMBER}}",
-  "releaseBundleVersion": "{{BUILD_NUMBER}}",
-  "deployManifest": "deploy-manifest-gssweb.json",
-  "manifestLocation": "REPLACE_WITH_ARTIFACTORY_PATH",
-  "artifactVersion": "{{BUILD_NUMBER}}",
-  "components": [
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "REPLACE_WITH_RB_VERSION",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/REPLACE_WITH_RB_VERSION/deploy_manifest-REPLACE_WITH_RB_VERSION.json",
+  "target_env": "dev",
+  "deployment_components": [
     {
-      "name": "gssweb-iis",
-      "type": "iis",
-      "artifact": "gssweb-iis.zip"
+      "name": "app_windows",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_SERVICE_ZONE"]
     }
   ],
-  "changeRequestRequired": false,
-  "notes": "DRAFT. DEV/SIT: trigger the EBS Deploy pipeline by hand with this JSON. Replace {{BUILD_NUMBER}} with the real GSS Web Build number. CAT/PRD use deploy-request-cat.json / deploy-request-prd.json and a Change Request."
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
 }

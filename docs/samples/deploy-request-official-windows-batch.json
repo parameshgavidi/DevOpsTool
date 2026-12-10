@@ -1,0 +1,43 @@
+{
+  "eir_number": "9999",
+  "rb_name": "9999-jpetstore",
+  "rb_version": "6.1",
+  "rb_manifest_location": "gov/usps/eir9999/deploy_manifest/6.1/deploy_manifest-6.1.json",
+  "target_env": "cat",
+  "deployment_components": [
+    {
+      "name": "app_windows",
+      "manifest_name": "stop_server.json",
+      "deploy_env": "dev-0001",
+      "service_zone": ["SZ00001"]
+    },
+    {
+      "name": "db_jpetstore"
+    },
+    {
+      "name": "app_windows",
+      "manifest_name": "deploy_cmp1.json",
+      "deploy_env": "dev-0001",
+      "service_zone": ["SZ00001"]
+    },
+    {
+      "name": "app_windows",
+      "manifest_name": "deploy_cmp2.json",
+      "deploy_env": "dev-0001",
+      "service_zone": ["SZ00001"]
+    },
+    {
+      "name": "app_windows",
+      "manifest_name": "deploy_cmp3.json",
+      "deploy_env": "dev-0001",
+      "service_zone": ["SZ00001"]
+    },
+    {
+      "name": "app_windows",
+      "manifest_name": "start_server.json",
+      "deploy_env": "dev-0001",
+      "service_zone": ["SZ00001"]
+    }
+  ],
+  "to_addr": "lance.w.weitzel@usps.gov"
+}
