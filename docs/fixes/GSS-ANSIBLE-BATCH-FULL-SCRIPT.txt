@@ -9,13 +9,14 @@ Job:  Applications / 1369 - GSS / GSS Ansible Connection Test
 After paste you will see BUILD NOW. That is correct.
 Do not wait for Build with Parameters.
 
-How:
+How (fixes Build #12 "Request failed"):
   1. Paste START PASTE … END PASTE into Configure → Pipeline script.
-  2. Save.
-  3. Configure again. Change ONLY this line to your Artifactory URL:
-       DEPLOY_FILE_URL = 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL'
-  4. Save.
-  5. Click Build Now.
+  2. DEPLOY_FILE_URL is already the Artifactory zip from GSSWeb
+     Build Pipeline #33. Do not put the ebs.usps.gov /artifact/ URL.
+  3. Save.
+  4. Click Build Now.
+
+Why #12 failed: docs/fixes/WHY-BUILD-12-FAILED.txt
 
 Leave these as they are:
   TOWER_NAME     = Tower AWXWINNP
@@ -36,7 +37,7 @@ pipeline {
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
-        DEPLOY_FILE_URL = 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL'
+        DEPLOY_FILE_URL = 'https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip'
     }
 
     options {
@@ -61,7 +62,10 @@ pipeline {
                     }
                     def u = env.DEPLOY_FILE_URL?.trim()
                     if (!u || u.contains('REPLACE_WITH_')) {
-                        error('Build Now is correct. Open Configure, set DEPLOY_FILE_URL to the Artifactory payload URL, Save, then click Build Now. No yml file. No Build with Parameters.')
+                        error('Set DEPLOY_FILE_URL to the Artifactory zip URL. See docs/fixes/WHY-BUILD-12-FAILED.txt')
+                    }
+                    if (u.contains('ebs.usps.gov') || u.contains('/artifact/')) {
+                        error('Build #12: Jenkins artifact URL is not Artifactory. TASK Download payload from Artifactory → Request failed. Use https://artifactory.usps.gov/... not ebs.usps.gov. See docs/fixes/WHY-BUILD-12-FAILED.txt')
                     }
                 }
             }
@@ -118,7 +122,7 @@ deploy_file_url: '${env.DEPLOY_FILE_URL}'
             echo "Valid credential launched ${env.JOB_TEMPLATE} with deploy_file_url. Invalid credential was rejected."
         }
         failure {
-            echo "Failed. Follow docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt. Click Build Now after setting DEPLOY_FILE_URL. Do not wait for Build with Parameters."
+            echo "Failed. See docs/fixes/WHY-BUILD-12-FAILED.txt. Do not use ebs.usps.gov /artifact/ in DEPLOY_FILE_URL."
         }
     }
 }

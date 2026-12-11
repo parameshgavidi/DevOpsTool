@@ -29,8 +29,8 @@ pipeline {
         )
         string(
             name: 'DEPLOY_FILE_URL',
-            defaultValue: 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL',
-            description: 'Artifactory URL of the payload zip. No yml file. Sent as extraVars deploy_file_url.'
+            defaultValue: 'https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip',
+            description: 'Artifactory URL of the payload zip. Not the Jenkins /artifact/ link (Build #12 Request failed).'
         )
     }
 
@@ -89,7 +89,10 @@ pipeline {
                     }
                     def u = params.DEPLOY_FILE_URL?.trim()
                     if (!u || u.contains('REPLACE_WITH_')) {
-                        error('No yml file is needed. Build with Parameters and paste the Artifactory payload URL into DEPLOY_FILE_URL.')
+                        error('Set DEPLOY_FILE_URL to the Artifactory zip URL. See docs/fixes/WHY-BUILD-12-FAILED.txt')
+                    }
+                    if (u.contains('ebs.usps.gov') || u.contains('/artifact/')) {
+                        error('Build #12: Jenkins artifact URL is not Artifactory. Use https://artifactory.usps.gov/... See docs/fixes/WHY-BUILD-12-FAILED.txt')
                     }
                 }
             }
