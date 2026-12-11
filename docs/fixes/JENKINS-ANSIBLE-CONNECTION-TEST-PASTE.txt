@@ -2,7 +2,11 @@
 ANSIBLE CONNECTION TEST — NEW PIPELINE JOB (PASTE THIS)
 File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 
-CONNECT SCRIPT ONLY (no long instructions) is this file:
+FULL SCRIPT to paste (Tower AWXWINNP + DEV template):
+
+  docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-FULL-SCRIPT.txt
+
+CONNECT SCRIPT ONLY (same pipeline):
 
   docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
 

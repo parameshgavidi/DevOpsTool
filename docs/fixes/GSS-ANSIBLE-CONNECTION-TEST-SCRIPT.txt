@@ -2,7 +2,11 @@
 GSS ANSIBLE CONNECTION TEST — SCRIPT ONLY
 File: docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
 
-THIS is the connect script. Paste the pipeline { } block into:
+FULL SCRIPT (Generate + DEV template filled in):
+
+  docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-FULL-SCRIPT.txt
+
+This file is the same connect script. Paste the pipeline { } block into:
 
   Job:  Applications / 1369 - GSS / GSS Ansible Connection Test
   Full: app/1369/GSS Ansible Connection Test
