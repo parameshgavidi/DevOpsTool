@@ -8,7 +8,8 @@
 // Mahmoud already ran the first test (then replaced the Tower name).
 // You run this again now with devops_deploy_batch_gss_dev_win.
 //
-// PASTE: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+// SCRIPT (paste this): docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
+// PASTE+HOW: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 // STEPS: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
 
 pipeline {
