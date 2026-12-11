@@ -75,9 +75,9 @@ pipeline {
 
     environment {
         // --- PLACEHOLDERS (swap these to match Pipeline Syntax) ---
-        TOWER_NAME            = 'A00M1DNP'
-        // Jenkins configuration Name (Pipeline Syntax dropdown).
-        // Do not use hostname AWWXINNP here — plugin looks up this Name.
+        TOWER_NAME            = 'COPY_FROM_PIPELINE_SYNTAX'
+        // Pipeline Syntax → ansibleTower → Tower Server dropdown.
+        // AWWXINNP and A00M1DNP both "do not exist in Jenkins configuration".
         TOWER_CREDENTIAL_ID   = 'ucd_1369_ebs'
         ARTIFACT_ZIP          = 'gssweb-iis.zip'
         ARTIFACT_REL          = 'artifacts/gssweb-iis.zip'

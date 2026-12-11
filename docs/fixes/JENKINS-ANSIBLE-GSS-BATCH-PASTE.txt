@@ -56,9 +56,10 @@ template. First run is DEV only. Do not paste cat/prd names.
 
 SWAP THESE STRINGS BEFORE SAVE
 ------------------------------
-  TOWER_NAME          = A00M1DNP
-                        Jenkins Ansible Tower Name (Pipeline Syntax
-                        dropdown). Not hostname AWWXINNP.
+  TOWER_NAME          = copy from Pipeline Syntax Tower Server
+                        dropdown. Build #5 AWWXINNP and Build #7
+                        A00M1DNP do not exist on this Jenkins.
+                        Not a credentials problem.
   JOB_TEMPLATE        = devops_deploy_batch_gss_dev_win
                         Exact NIT name. Case-sensitive. Underscores.
   CREDENTIAL_ID       = ucd_1369_ebs
@@ -142,7 +143,7 @@ pipeline {
 
     environment {
         // Jenkins Name (Pipeline Syntax dropdown), not hostname AWWXINNP.
-        TOWER_NAME = 'A00M1DNP'
+        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
         // NIT Job Template (DEV). Not foo. Not GSSWeb-IIS-Deploy.
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         CREDENTIAL_ID = 'ucd_1369_ebs'
@@ -156,6 +157,11 @@ pipeline {
         stage('Guard not CAT/PRD template') {
             steps {
                 script {
+                    def n = env.TOWER_NAME?.trim()
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    if (!n || n in bad) {
+                        error('NOT a credentials error. Copy TOWER_NAME from Pipeline Syntax → ansibleTower → Tower Server dropdown. Build #5 AWWXINNP and Build #7 A00M1DNP do not exist in this Jenkins.')
+                    }
                     def t = env.JOB_TEMPLATE ?: ''
                     if (t.contains('_cat_') || t.contains('_prd_')) {
                         error('CAT/PRD template requires a Change Request. This job is DEV only (devops_deploy_batch_gss_dev_win).')
