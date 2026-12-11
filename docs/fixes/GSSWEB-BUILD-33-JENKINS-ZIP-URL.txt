@@ -1,0 +1,17 @@
+================================================================================
+GSSWEB BUILD PIPELINE #33 — JENKINS ZIP URL
+File: docs/fixes/GSSWEB-BUILD-33-JENKINS-ZIP-URL.txt
+================================================================================
+
+Copy this URL:
+
+https://ebs.usps.gov/job/app/job/1369/job/Build/job/GSSWeb%20Build%20Pipeline/33/artifact/bin/gssweb_1.0.zip
+
+
+Decoded (same file):
+
+  Job:       Applications / 1369 - GSS / Build / GSSWeb Build Pipeline
+  Build:     #33
+  Artifact:  bin/gssweb_1.0.zip
+  Browser:   https://ebs.usps.gov/job/app/job/1369/job/Build/job/GSSWeb Build Pipeline/33/artifact/bin/gssweb_1.0.zip
+================================================================================
