@@ -1,0 +1,72 @@
+================================================================================
+DEPLOY_FILE_URL — PASTE THIS (FROM GSSWEB BUILD PIPELINE #33)
+File: docs/fixes/DEPLOY-FILE-URL-FROM-ARTIFACTORY.txt
+================================================================================
+
+
+PASTE THIS INTO DEPLOY_FILE_URL
+-------------------------------
+  https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+
+DO THIS NOW
+-----------
+1. GSS Ansible Connection Test → Build with Parameters
+     (or Configure → DEPLOY_FILE_URL line → Save → Build Now)
+2. Delete the ebs.usps.gov link.
+3. Paste the URL above. One line. No quotes in the parameter box.
+4. Click Build.
+
+
+WHAT #33 CONSOLE SHOWED
+-----------------------
+  ZIP_OK bin\gssweb_1.0.zip          ← Jenkins local zip (RELEASE = 1.0)
+  Upload to Artifactory
+    status success, totals success=1  ← zip IS in Artifactory
+  === Artifactory done ===
+  Security Gate Status = PASS
+
+  The blue link in the console is NOT the zip:
+
+    https://artifactory.usps.gov/ui/builds/app%20::%201369%20::%20Build%20::%20GSSWeb%20Build%20Pipeline/33/...
+    ?buildRepo=artifactory-build-info
+
+  That is JFrog BUILD INFO (metadata). Do not put it in DEPLOY_FILE_URL.
+
+
+HOW THAT ZIP URL WAS BUILT
+--------------------------
+  Same pipeline as #33 (CLASSIC6):
+
+    jf rt upload bin\gssweb_1.0.zip
+      eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  Local Jenkins name:     bin/gssweb_1.0.zip          (underscore)
+  Artifactory file name:  gssweb-1.0-SNAPSHOT.zip    (hyphens)
+
+  Do not use:
+
+    https://ebs.usps.gov/.../artifact/bin/gssweb_1.0.zip
+
+
+IF TOWER DOWNLOAD 404s
+----------------------
+  On the VDI, open the paste URL in the browser.
+
+  If 404, try without the extra /artifactory path:
+
+    https://artifactory.usps.gov/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  Or open the blue build-info link → Artifacts → the zip
+  → copy that file's download URL → paste that instead.
+
+  401/403: ucd / Tower cannot read eir-1369-snapshot. Ask NIT.
+
+
+DO NOT
+------
+  [ ] Use ebs.usps.gov /artifact/
+  [ ] Use the blue buildInfoUiUrl (artifactory-build-info)
+  [ ] Upload a yml file
+  [ ] Change Tower AWXWINNP or ucd_1369_ebs
+================================================================================
