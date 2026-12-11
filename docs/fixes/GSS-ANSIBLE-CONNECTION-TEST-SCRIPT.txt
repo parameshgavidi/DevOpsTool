@@ -1,0 +1,105 @@
+================================================================================
+GSS ANSIBLE CONNECTION TEST — SCRIPT ONLY
+File: docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
+
+THIS is the connect script. Paste the pipeline { } block into:
+
+  Job:  Applications / 1369 - GSS / GSS Ansible Connection Test
+  Full: app/1369/GSS Ansible Connection Test
+  Definition: Pipeline script
+
+How to use:
+  1. Pipeline Syntax → ansibleTower → Tower Server dropdown
+     Copy that Name into TOWER_NAME (line below).
+     Do not leave COPY_FROM_PIPELINE_SYNTAX.
+     Do not type AWWXINNP. Do not type A00M1DNP.
+  2. Keep JOB_TEMPLATE = devops_deploy_batch_gss_dev_win
+  3. Keep VALID_CREDENTIAL_ID = ucd_1369_ebs
+  4. Save → Build Now
+
+Instructions (Box 1 / Box 2):
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+================================================================================
+
+pipeline {
+    agent {
+        label 'ansible'
+    }
+
+    environment {
+        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
+        JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
+        VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
+        INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Guard Tower Name and template') {
+            steps {
+                script {
+                    def n = env.TOWER_NAME?.trim()
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    if (!n || n in bad) {
+                        error('NOT a credentials error. Jenkins has no Ansible Tower Name matching TOWER_NAME (Build #5 AWWXINNP, Build #7 A00M1DNP). Open Pipeline Syntax → ansibleTower → Tower Server dropdown, copy that exact Name into TOWER_NAME, Save, Build Now. Do not type Eric hostname AWWXINNP.')
+                    }
+                    def t = env.JOB_TEMPLATE ?: ''
+                    if (t.contains('_cat_') || t.contains('_prd_')) {
+                        error('Connection test is DEV (then SIT). Do not look up CAT/PRD templates here.')
+                    }
+                    if (t == 'foo') {
+                        error('Re-test uses Eric given templates, not dummy foo. Set JOB_TEMPLATE=devops_deploy_batch_gss_dev_win.')
+                    }
+                }
+            }
+        }
+
+        stage('Connection Successful') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "RE-TEST: looking up given template ${env.JOB_TEMPLATE} with valid credentials"
+                ansibleTower(
+                    towerServer: env.TOWER_NAME,
+                    towerCredentialsId: env.VALID_CREDENTIAL_ID,
+                    templateType: 'job',
+                    jobTemplate: env.JOB_TEMPLATE,
+                    extraVars: '',
+                    towerLogLevel: 'full',
+                    verbose: true,
+                    async: false
+                )
+            }
+        }
+
+        stage('Invalid Credential') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Negative test: Username/password should be invalid"
+                catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
+                    ansibleTower(
+                        towerServer: env.TOWER_NAME,
+                        towerCredentialsId: env.INVALID_CREDENTIAL_ID,
+                        templateType: 'job',
+                        jobTemplate: env.JOB_TEMPLATE,
+                        extraVars: '',
+                        towerLogLevel: 'full',
+                        verbose: true,
+                        async: false
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Valid credential launched template ${env.JOB_TEMPLATE}. Invalid credential was rejected."
+        }
+        failure {
+            echo "Valid-credential step failed. See docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt PART 8 / PART 12."
+        }
+    }
+}

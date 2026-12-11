@@ -58,7 +58,7 @@ ACCESS SEQUENCE (ALREADY DONE)
 Next step is to RE-TEST the Ansible Connection Test using
 these given names (not foo):
 
-  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+  docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
   Box 1 looks up devops_deploy_batch_gss_dev_win
   Box 2 is still the invalid-password check
 

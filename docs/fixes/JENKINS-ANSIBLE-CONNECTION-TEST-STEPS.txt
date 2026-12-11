@@ -13,7 +13,8 @@ WHO DID WHAT
                       That was the FIRST test.
   YOU                 re-test NOW with Eric's given DEV template:
                       devops_deploy_batch_gss_dev_win
-                      Paste: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+                      Script: docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
+                      How:    docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 
 Goal: same two boxes (valid cred + invalid cred), looking up the
 GIVEN template, not dummy foo. DEV only on this run. Then SIT.
@@ -528,7 +529,7 @@ CHECKLIST
     invalid-credential step
 [ ] Did NOT deploy to SIT / CAT / PRD from this sample job
 [ ] Created NEW Pipeline job GSS Ansible Connection Test from
-    docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+    docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
 [ ] Next: NIT templates already named — paste
     docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
     (devops_deploy_batch_gss_dev_win, Jenkins Name A00M1DNP)
@@ -540,8 +541,11 @@ RELATED FILES
   ansible/dummy-playbook.yml
       No-op playbook for Job Template foo (localhost debug)
 
+  docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
+      CONNECT SCRIPT ONLY — paste pipeline { } into the job
+
   docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
-      CREATE A NEW job: paste-ready Pipeline (START PASTE / END PASTE)
+      Same script plus how-to (dropdown Tower Name, Box 1 / Box 2)
 
   jenkins/Jenkinsfile.ansible-connection-test
       Same pipeline if you use Pipeline script from SCM

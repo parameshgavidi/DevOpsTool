@@ -2,6 +2,12 @@
 ANSIBLE CONNECTION TEST — NEW PIPELINE JOB (PASTE THIS)
 File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 
+CONNECT SCRIPT ONLY (no long instructions) is this file:
+
+  docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
+
+Paste that pipeline { } into GSS Ansible Connection Test.
+
 RE-TEST with Eric's given templates (not dummy foo).
 
 WHO DID WHAT
