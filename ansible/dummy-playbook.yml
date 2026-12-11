@@ -3,7 +3,7 @@
 #   sample/Ansible/Ansible Connection Test
 #
 # Jenkins looks up an Ansible Tower Job Template named "foo"
-# on tower A00M1DNP. Create that template and point it here.
+# on tower AWWXINNP (Connection Test). Create that template and point it here.
 #
 # This playbook does NOT deploy IIS, copy files, or touch Windows hosts.
 # It only prints a line so the Jenkins "Connection Successful" step

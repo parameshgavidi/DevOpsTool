@@ -1,3 +1,18 @@
+STATUS (2026-12-10): Do not send this email again as a first
+request. Eric Honaker already created:
+
+  devops_deploy_batch_gss_dev_win
+  devops_deploy_batch_gss_sit_win
+  devops_deploy_batch_gss_cat_win
+  devops_deploy_batch_gss_prd_win
+
+Tower: AWWXINNP. Access granted after GSS (1369) Ansible
+Connection Test. Next: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+Keep this file only if you need to ask for a *different*
+family (IIS Copy Files vs this batch *_win set).
+
+----- original draft -----
+
 To: NITInfrastructureDesign@usps.gov
 Subject: EIR 1369 GSS — request Ansible templates (DEV/SIT/CAT/PRD)
 

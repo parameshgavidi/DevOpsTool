@@ -2,76 +2,85 @@
 ANSIBLE CONNECTION TEST — NEW PIPELINE JOB (PASTE THIS)
 File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 
-Create a NEW Pipeline job. Do not Configure the official sample
-(it may be read-only). Do not deploy GSSWeb. Dummy template foo only.
+RE-TEST with Eric's given templates (not dummy foo).
 
-  Official sample (leave it alone):
+WHO DID WHAT
+  Eric Honaker (NIT)     created the four templates, required a
+                         connection test on tower AWWXINNP before
+                         UDC access to DEV/SIT
+  Mahmoud                ran GSS (1369) Ansible Connection Test
+                         once (wrong Tower name, then replaced it).
+                         EBS + Diane said OK. That run was the
+                         first test (foo / old Name).
+  Eric                   then granted access to the templates
+  YOU                    run THIS paste again NOW, looking up
+                         devops_deploy_batch_gss_dev_win
+                         (the given DEV template, not foo)
+
+Create a NEW Pipeline job, or Configure the existing
+GSS Ansible Connection Test and replace the script.
+Do not Configure the official sample (it may be read-only).
+
+  Official sample (leave it alone — it still uses foo):
     sample/Ansible/Ansible Connection Test
-    https://ebs.usps.gov/job/sample/job/Ansible/job/Ansible%20Connection%20Test/
 
-  NEW job you create:
+  YOUR job:
     Folder:  Applications / 1369 - GSS
     Name:    GSS Ansible Connection Test
     Full:    app/1369/GSS Ansible Connection Test
 
-Follow-along notepad (how to score Box 1 / Box 2):
-  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+Two stages (same as before):
 
-This paste matches Pipeline Syntax ansibleTower:
+  1. Connection Successful  — ucd_1369_ebs + given DEV template
+  2. Invalid Credential     — wrong password (expected to fail)
+     catchError so a good Box 1 can finish SUCCESS
 
   agent { label 'ansible' }
-  towerCredentialsId: 'ucd_1369_ebs'
-  templateType: 'job'
-  jobTemplate: 'foo'
+  towerServer: AWWXINNP
+  towerCredentialsId: ucd_1369_ebs
+  jobTemplate: devops_deploy_batch_gss_dev_win
   extraVars: ''
-  towerLogLevel: 'full'
-  inventory: ''   (omitted = template default)
+  towerLogLevel: full
 
-Two stages, same idea as the Freestyle sample:
-
-  1. Connection Successful  — valid credential + template foo
-  2. Invalid Credential     — wrong password (expected to fail)
-     catchError so a good Box 1 can finish the job SUCCESS
-     (the official Freestyle sample stays red because of Box 2)
-
-Do NOT paste the GSS Web Deploy Jenkinsfile into this job.
-Do NOT set jobTemplate to GSSWeb-IIS-Deploy here.
+Do NOT use cat/prd template names in this test.
+Do NOT type GSSWeb-IIS-Deploy.
 ================================================================================
 
 
-SWAP THESE THREE STRINGS BEFORE SAVE
+SWAP THESE STRINGS BEFORE SAVE
 ------------------------------------
-  TOWER_NAME            = A00M1DNP
-                          Pipeline Syntax towerServer must match
-                          Manage Jenkins → Ansible Tower → Name.
-                          If Generate Script prints 'Tower A00M1DNP',
-                          paste that exact string.
+  TOWER_NAME            = AWWXINNP
+                          Eric's tower. Mahmoud had to replace
+                          the old Name (A00M1DNP) and re-run.
+  JOB_TEMPLATE          = devops_deploy_batch_gss_dev_win
+                          Eric's given DEV template. NOT foo.
+                          After DEV Box 1 is green, swap to
+                          devops_deploy_batch_gss_sit_win and
+                          Build Now again (second given template).
+                          Do not put _cat_win or _prd_win here.
   VALID_CREDENTIAL_ID   = ucd_1369_ebs
   INVALID_CREDENTIAL_ID = ansible-tower-invalid
                           A Jenkins credential that Tower will reject.
-                          Create one Username/password with a bad
-                          password, or copy the ID from the sample
-                          job's second Ansible Tower step.
-
-  JOB_TEMPLATE stays foo  (dummy connection test)
 
 
-CREATE THE NEW JOB
-------------------
+CREATE THE JOB / RE-TEST
+------------------------
+If GSS Ansible Connection Test already exists (Mahmoud's first run):
+  Configure → replace the Pipeline script with START PASTE → Save
+  → Build Now. That is the re-test.
+
+If it does not exist:
 1. On the VDI open https://ebs.usps.gov
 2. Applications → 1369 - GSS
-   (If you cannot write here, use your own folder. Keep the job name.)
 3. New Item.
 4. Name:  GSS Ansible Connection Test
 5. Type:  Pipeline.  Copy from: leave BLANK.
-   Do not copy sample/Ansible/Ansible Connection Test
-   (that copy is Freestyle + the invalid step always fails the ball).
+   Do not copy sample/Ansible/Ansible Connection Test.
 6. OK.
 7. Pipeline → Definition: Pipeline script.
-8. Paste START PASTE through END PASTE (the pipeline { } block).
+8. Paste START PASTE through END PASTE.
 9. Groovy Sandbox CHECKED.
-10. Swap TOWER_NAME if Pipeline Syntax used a different Name.
-11. Save.
+10. Save. Then Build Now.
 
 
 RUN
@@ -82,9 +91,9 @@ RUN
 PASS for this paste:
 
   Stage Connection Successful
-    Beginning Ansible Tower Run on Tower A00M1DNP
-    Job template foo launches (dummy playbook OK)
-    No "Unable to get any results when looking up foo"
+    Beginning Ansible Tower Run on Tower AWWXINNP
+    Job template devops_deploy_batch_gss_dev_win launches
+    No "Unable to get any results when looking up devops_deploy_batch_gss_dev_win"
     No "Username/password invalid" on THIS stage
 
   Stage Invalid Credential
@@ -94,8 +103,8 @@ PASS for this paste:
 
 FAIL:
 
-  Box 1 looking up foo with zero results
-    Template foo missing. See PART 5 of the notepad.
+  Box 1 looking up devops_deploy_batch_gss_dev_win with zero results
+    Name mismatch, or Access not granted yet. Ask Eric.
 
   Box 1 Username/password invalid
     ucd_1369_ebs is wrong in Jenkins Credentials.
@@ -107,14 +116,24 @@ FAIL:
     Label ansible matches no node. Change agent { label 'ansible' }
     to agent any  and Save.
 
+  JOB_TEMPLATE is still foo
+    Old paste. Replace with devops_deploy_batch_gss_dev_win and
+    Build Now again. That is the re-test.
+
   JOB_TEMPLATE is GSSWeb-IIS-Deploy
-    Wrong file. That is the Deploy paste, not this connection test.
+    Invented name. Use Eric's devops_deploy_batch_gss_*_win names.
+
+  JOB_TEMPLATE is ..._cat_win or ..._prd_win
+    Stop. Connection test is DEV (then SIT). CAT/PRD need a CR.
 
 
-NEXT (after this job is green)
-------------------------------
-  docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
-  Do not reuse foo to deploy gssweb-iis.zip.
+NEXT (after this re-test is green)
+----------------------------------
+  DEV Box 1 green → swap JOB_TEMPLATE to
+    devops_deploy_batch_gss_sit_win  and Build Now again.
+  CAT/PRD: Change Request + docs/deploy-request/
+  Same Box 1 call without Box 2:
+    docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
 
 
 ================================================================================
@@ -126,8 +145,8 @@ pipeline {
     }
 
     environment {
-        TOWER_NAME = 'A00M1DNP'
-        JOB_TEMPLATE = 'foo'
+        TOWER_NAME = 'AWWXINNP'
+        JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
     }
@@ -137,10 +156,24 @@ pipeline {
     }
 
     stages {
+        stage('Guard not CAT/PRD template') {
+            steps {
+                script {
+                    def t = env.JOB_TEMPLATE ?: ''
+                    if (t.contains('_cat_') || t.contains('_prd_')) {
+                        error('Connection test is DEV (then SIT). Do not look up CAT/PRD templates here.')
+                    }
+                    if (t == 'foo') {
+                        error('Re-test uses Eric given templates, not dummy foo. Set JOB_TEMPLATE=devops_deploy_batch_gss_dev_win.')
+                    }
+                }
+            }
+        }
+
         stage('Connection Successful') {
             steps {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
-                echo "Looking up Job Template ${env.JOB_TEMPLATE} with valid credentials"
+                echo "RE-TEST: looking up given template ${env.JOB_TEMPLATE} with valid credentials"
                 ansibleTower(
                     towerServer: env.TOWER_NAME,
                     towerCredentialsId: env.VALID_CREDENTIAL_ID,

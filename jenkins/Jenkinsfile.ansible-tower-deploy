@@ -58,8 +58,8 @@ pipeline {
         )
         string(
             name: 'JOB_TEMPLATE',
-            defaultValue: 'GSSWeb-IIS-Deploy',
-            description: 'Tower Job Template name. Do NOT use foo (dummy connection test).'
+            defaultValue: 'devops_deploy_batch_gss_dev_win',
+            description: 'NIT template (Eric). DEV=devops_deploy_batch_gss_dev_win. Do NOT use foo.'
         )
         choice(
             name: 'DEPLOY_MODE',
@@ -75,9 +75,9 @@ pipeline {
 
     environment {
         // --- PLACEHOLDERS (swap these to match Pipeline Syntax) ---
-        TOWER_NAME            = 'A00M1DNP'
-        // If Pipeline Syntax printed towerServer: 'Tower A00M1DNP' (or similar),
-        // paste that exact Name here. It must match Manage Jenkins → Ansible Tower.
+        TOWER_NAME            = 'AWWXINNP'
+        // Eric: tower AWWXINNP. Copy from the GREEN Connection Test.
+        // If Pipeline Syntax printed a different Name, use that exact string.
         TOWER_CREDENTIAL_ID   = 'ucd_1369_ebs'
         ARTIFACT_ZIP          = 'gssweb-iis.zip'
         ARTIFACT_REL          = 'artifacts/gssweb-iis.zip'
@@ -149,7 +149,7 @@ pipeline {
                 echo "Job Template=${params.JOB_TEMPLATE} credential=${env.TOWER_CREDENTIAL_ID} env=${params.ENVIRONMENT} mode=${params.DEPLOY_MODE}"
                 script {
                     if (params.JOB_TEMPLATE?.trim() == 'foo') {
-                        error('JOB_TEMPLATE=foo is the dummy connection-test template. It does not deploy the zip. Create / request Job Template GSSWeb-IIS-Deploy (PART 5) and re-run.')
+                        error('JOB_TEMPLATE=foo is the dummy connection-test template. Use devops_deploy_batch_gss_dev_win (NIT / Eric).')
                     }
 
                     def version = params.ARTIFACT_VERSION?.trim()

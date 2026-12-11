@@ -3,8 +3,21 @@ EBS JENKINS — ANSIBLE CONNECTION TEST (DUMMY PLAYBOOK)
 File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
 
 Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
-Goal: prove Jenkins can talk to Ansible Tower with a dummy playbook.
-Do NOT deploy GSSWeb, IIS, or any application in this notepad.
+
+WHO DID WHAT
+  Eric Honaker (NIT)  created devops_deploy_batch_gss_{dev,sit,cat,prd}_win
+                      and required Ansible Connection Test on AWWXINNP
+                      before UDC access to DEV/SIT templates.
+  Mahmoud             already ran GSS (1369) Connection Test once
+                      (replaced the Tower name, EBS + Diane OK).
+                      That was the FIRST test.
+  YOU                 re-test NOW with Eric's given DEV template:
+                      devops_deploy_batch_gss_dev_win
+                      Paste: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+
+Goal: same two boxes (valid cred + invalid cred), looking up the
+GIVEN template, not dummy foo. DEV only on this run. Then SIT.
+Do not look up cat/prd templates in this test.
 
 This is the sample job you already opened:
 
@@ -61,8 +74,10 @@ PLACEHOLDERS — swap these to match your EIR / tower
 ---------------------------------------------------
   JENKINS_URL          = https://ebs.usps.gov
   JOB_PATH             = Sample Jobs → Ansible → Ansible Connection Test
-  TOWER_NAME_IN_JENKINS= A00M1DNP
-                         (the Ansible Tower server name on this sample job)
+  TOWER_NAME_IN_JENKINS= AWWXINNP
+                         (Eric: connect to tower AWWXINNP.
+                          Sample / Pipeline Syntax may still show A00M1DNP.
+                          Mahmoud had to replace the Name and re-run.)
   JOB_TEMPLATE_NAME    = foo
                          (exact name the sample job looks up. Case-sensitive.)
   EIR                  = 9999
@@ -435,7 +450,7 @@ That file has: New Item steps, SWAP list, START PASTE / END PASTE.
 Same two checks as the Freestyle sample. catchError on Box 2 so a
 good valid-credential run can finish SUCCESS.
 
-  towerServer:          A00M1DNP   (or the Pipeline Syntax Name)
+  towerServer:          AWWXINNP   (or the Name on the GREEN run)
   towerCredentialsId:   ucd_1369_ebs
   jobTemplate:          foo
   extraVars:            ''
@@ -485,7 +500,8 @@ Force Trust Cert
   lookup-foo error. Lookup-foo is not a cert problem.
 
 I changed foo and Box 1 still fails
-  Wrong Tower (A00M1DNP vs another named server).
+  Wrong Tower (A00M1DNP vs AWWXINNP). Eric's tower is AWWXINNP.
+  Mahmoud had to replace the Name and re-run.
   You edited Box 2 by mistake.
   Jenkins is using a Template ID override you did not notice.
   Click Configure and read the first step again.
@@ -510,7 +526,9 @@ CHECKLIST
 [ ] Did NOT deploy to SIT / CAT / PRD from this sample job
 [ ] Created NEW Pipeline job GSS Ansible Connection Test from
     docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
-[ ] Next: request IIS / Windows Ansible templates from NIT
+[ ] Next: NIT templates already named — paste
+    docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+    (devops_deploy_batch_gss_dev_win on AWWXINNP)
 
 
 ================================================================================
@@ -525,9 +543,13 @@ RELATED FILES
   jenkins/Jenkinsfile.ansible-connection-test
       Same pipeline if you use Pipeline script from SCM
 
+  docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+      NEXT: same ansibleTower as this test, NIT DEV template
+      devops_deploy_batch_gss_dev_win (not foo)
+
   docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
-      NEXT notepad: copy GSS Web Build zip, ansibleTower extraVars
-      Job Template GSSWeb-IIS-Deploy (not foo)
+      Zip + extraVars cousin (GSSWeb-IIS-Deploy was invented;
+      Eric's names are the batch templates above)
 
   docs/fixes/JENKINS-ANSIBLE-IIS-WINDOWS-STEPS.txt
       Lab ansible-playbook IIS path

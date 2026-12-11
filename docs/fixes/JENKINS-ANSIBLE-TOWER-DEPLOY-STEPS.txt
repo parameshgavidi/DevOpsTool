@@ -3,8 +3,22 @@ EBS JENKINS — DEPLOY GSSWEB ARTIFACTS WITH ANSIBLE TOWER
 File: docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
 
 Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
-Goal: take artifacts/gssweb-iis.zip from GSS Web Build and launch
-Ansible Tower with extraVars for that zip (ansibleTower step).
+
+RIGHT NOW (after Eric's email + green Connection Test on AWWXINNP):
+  Do NOT start with this zip+extraVars notepad.
+  Paste the Connection-Test-shaped job with NIT's DEV template:
+
+    docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+    jobTemplate: devops_deploy_batch_gss_dev_win
+    tower:       AWWXINNP
+    extraVars:   ''  (same as Connection Test)
+
+This file stays as the zip + extraVars cousin if NIT later wants
+IIS Copy Files keys. GSSWeb-IIS-Deploy was invented — Eric's
+names are devops_deploy_batch_gss_{dev,sit,cat,prd}_win.
+
+Goal of THIS notepad (later): take artifacts/gssweb-iis.zip from
+GSS Web Build and launch Ansible Tower with extraVars for that zip.
 
 This is the NEXT job after:
 
@@ -80,12 +94,13 @@ PLACEHOLDERS — swap before Save
   NEW_JOB_NAME         = GSS Web Deploy
   UPSTREAM_JOB         = app/1369/Build/GSS Web Build
   ARTIFACT_ZIP         = gssweb-iis.zip
-  TOWER_NAME           = A00M1DNP
-                         (exact Name from Pipeline Syntax towerServer.
-                          Screenshot may show a "Tower " prefix.)
+  TOWER_NAME           = AWWXINNP
+                         (Eric. Copy from the GREEN Connection Test.
+                          Do not leave A00M1DNP if that name had to
+                          be replaced.)
   TOWER_CREDENTIAL_ID  = ucd_1369_ebs
-  JOB_TEMPLATE         = GSSWeb-IIS-Deploy
-                         (NOT foo)
+  JOB_TEMPLATE         = devops_deploy_batch_gss_dev_win
+                         (NIT / Eric. NOT foo. NOT GSSWeb-IIS-Deploy.)
   AGENT_LABEL          = ansible
                          (EBS Deploy banner may say deploy. Swap if queued.)
   ENVIRONMENT          = DEV
@@ -210,14 +225,26 @@ GSS is EIR 1369. Service account = ucd_1369_ebs.
    Do not attach CAT/PRD inventories until a Change Request exists.
    Do not use a Tomcat or WebSphere template for GSSWeb.
 
-   [ ] Email sent to NITInfrastructureDesign@usps.gov
-   [ ] Web IIS template name written down (or still waiting)
-   [ ] Daily session attended if NIT asked for a breakout
-   [ ] Job Template foo was NOT reused as the IIS template
+   [x] Eric Honaker replied with GSS Windows-batch names:
+         devops_deploy_batch_gss_dev_win
+         devops_deploy_batch_gss_sit_win
+         devops_deploy_batch_gss_cat_win
+         devops_deploy_batch_gss_prd_win
+       Access granted after Connection Test on AWWXINNP.
+       See docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+   [ ] Daily session if GSSWeb IIS needs a *different* family
+       (these names are batch *_win, not Copy Files)
+   [ ] Job Template foo was NOT reused as the deploy template
 
 
-Gate: you may paste GSS Web Deploy and run DEV dry_run after
-items 1–3. Item 4 must be green before DEPLOY_MODE=apply.
+Gate: Connection Test on AWWXINNP is done and Eric granted
+access. First launch of the real template is the batch paste
+(empty extraVars, same as Connection Test):
+
+  docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+
+This zip+extraVars notepad is the cousin if NIT later wants
+IIS Copy Files extraVars. Do not invent GSSWeb-IIS-Deploy.
 
 
 ================================================================================
@@ -625,6 +652,10 @@ RELATED FILES
 
   docs/samples/nit-ansible-template-request.txt
       Paste to NITInfrastructureDesign@usps.gov (FY26 prereq 4)
+
+  docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+  docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+      NEXT after Connection Test: NIT batch templates on AWWXINNP
 
   docs/deploy-request/README.txt
       Deploy Manifest / Request folder (beginner + official

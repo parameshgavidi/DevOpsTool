@@ -25,8 +25,17 @@ Open in this order:
        deploy-manifest-gssweb.json
          Recipe draft. Request shape is official; this is not.
 
-GSSWeb is IIS Copy Files. The official sample is Windows batch
-(stop_server / deploy_cmp1). Do not mix them.
+NIT Job Templates (Eric Honaker) — use these names in Jenkins:
+
+  docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+  DEV paste: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+    devops_deploy_batch_gss_dev_win  on tower AWWXINNP
+
+GSSWeb IIS Copy Files was what we asked for. NIT sent Windows
+batch *_win templates. Do not invent GSSWeb-IIS-Deploy.
+The official request sample is also Windows batch
+(stop_server / deploy_cmp1) — do not paste those cmp names
+as GSS unless NIT says they are yours.
 CAT/PRD still need a Change Request.
 No passwords in these files.
 ================================================================================

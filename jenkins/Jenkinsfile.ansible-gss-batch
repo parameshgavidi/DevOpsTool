@@ -1,0 +1,109 @@
+// EBS job:  Applications / 1369 - GSS / GSS Batch Deploy DEV
+// Full name: app/1369/GSS Batch Deploy DEV
+//
+// Same ansibleTower() shape as the GREEN GSS Ansible Connection Test
+// (label ansible, ucd_1369_ebs, extraVars '', towerLogLevel full).
+// Job Template is NIT's real GSS Windows-batch template, not foo.
+//
+// PASTE FILE (create a NEW job from this):
+//   docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+// STEPS:
+//   docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt
+// NIT names:
+//   docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+//
+// Do NOT use this job for CAT/PRD. Do NOT set JOB_TEMPLATE=foo.
+
+pipeline {
+    agent {
+        label 'ansible'
+    }
+
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ['DEV', 'SIT', 'CAT', 'PRD'],
+            description: 'Picks the NIT template. CAT/PRD stop until a Change Request is approved.'
+        )
+    }
+
+    environment {
+        // Copy from the GREEN GSS Ansible Connection Test.
+        // Eric: tower AWWXINNP. Mahmoud had to replace the old Name.
+        TOWER_NAME = 'AWWXINNP'
+        CREDENTIAL_ID = 'ucd_1369_ebs'
+        TEMPLATE_DEV = 'devops_deploy_batch_gss_dev_win'
+        TEMPLATE_SIT = 'devops_deploy_batch_gss_sit_win'
+        TEMPLATE_CAT = 'devops_deploy_batch_gss_cat_win'
+        TEMPLATE_PRD = 'devops_deploy_batch_gss_prd_win'
+    }
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+    }
+
+    stages {
+        stage('Pick NIT template') {
+            steps {
+                script {
+                    def map = [
+                        DEV: env.TEMPLATE_DEV,
+                        SIT: env.TEMPLATE_SIT,
+                        CAT: env.TEMPLATE_CAT,
+                        PRD: env.TEMPLATE_PRD
+                    ]
+                    env.JOB_TEMPLATE = map[params.ENVIRONMENT]
+                    echo "ENVIRONMENT=${params.ENVIRONMENT} JOB_TEMPLATE=${env.JOB_TEMPLATE}"
+                }
+            }
+        }
+
+        stage('Guard CAT/PRD') {
+            when {
+                expression { return params.ENVIRONMENT in ['CAT', 'PRD', 'PROD'] }
+            }
+            steps {
+                error "Stop: ${params.ENVIRONMENT} uses ${env.JOB_TEMPLATE} and needs a Change Request. Re-run with ENVIRONMENT=DEV (or SIT after DEV is green)."
+            }
+        }
+
+        stage('Guard dummy names') {
+            steps {
+                script {
+                    def t = env.JOB_TEMPLATE ?: ''
+                    if (t == 'foo' || t == 'GSSWeb-IIS-Deploy') {
+                        error("JOB_TEMPLATE=${t} is not an NIT GSS batch template. Use devops_deploy_batch_gss_dev_win.")
+                    }
+                }
+            }
+        }
+
+        stage('Launch NIT template') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.CREDENTIAL_ID}"
+                echo "Same ansibleTower shape as GSS Ansible Connection Test. extraVars empty."
+                ansibleTower(
+                    towerServer: env.TOWER_NAME,
+                    towerCredentialsId: env.CREDENTIAL_ID,
+                    templateType: 'job',
+                    jobTemplate: env.JOB_TEMPLATE,
+                    extraVars: '',
+                    towerLogLevel: 'full',
+                    verbose: true,
+                    async: false
+                )
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Tower launched ${env.JOB_TEMPLATE} on ${env.TOWER_NAME} as ${env.CREDENTIAL_ID}."
+        }
+        failure {
+            echo "Failed. See docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt"
+        }
+    }
+}

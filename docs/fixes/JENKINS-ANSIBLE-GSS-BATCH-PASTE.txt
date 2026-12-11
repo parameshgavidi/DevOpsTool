@@ -1,0 +1,202 @@
+================================================================================
+GSS BATCH TEMPLATE — NEW PIPELINE JOB (PASTE THIS)
+File: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+
+First: RE-TEST Connection Test with Eric's given templates
+(two boxes, DEV template, not foo):
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+
+This file is the same Box 1 call without Box 2. Use it after
+the Connection Test re-test is green.
+
+This is the Ansible Connection Test pipeline with THREE swaps
+from the job that already went green (Mahmoud / Diane / EBS OK):
+
+  TOWER_NAME        A00M1DNP  →  AWWXINNP
+                    (Eric: connect to tower AWWXINNP.
+                     Mahmoud had to replace the Tower name and re-run.)
+  JOB_TEMPLATE      foo       →  devops_deploy_batch_gss_dev_win
+  credential        stays ucd_1369_ebs
+  extraVars         stays ''   (same as the connection test)
+  towerLogLevel     stays full
+  agent label       stays ansible
+
+Same ansibleTower() shape. Not a new plugin. Not foo.
+
+NIT (Eric Honaker) Job Template names:
+
+  DEV  devops_deploy_batch_gss_dev_win     ← this paste
+  SIT  devops_deploy_batch_gss_sit_win     (after DEV is green)
+  CAT  devops_deploy_batch_gss_cat_win     (Change Request first)
+  PRD  devops_deploy_batch_gss_prd_win     (Change Request first)
+
+Eric granted UDC access to the DEV/SIT templates AFTER the
+GSS (1369) Ansible Connection Test ran on AWWXINNP.
+
+Create a NEW Pipeline job. Do not Configure the Connection Test
+job into a deploy. Leave foo on the Connection Test.
+
+  Folder:  Applications / 1369 - GSS
+  Name:    GSS Batch Deploy DEV
+  Full:    app/1369/GSS Batch Deploy DEV
+
+Follow-along:
+
+  docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt
+  docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+
+THIS IS NOT DUMMY foo.
+devops_deploy_batch_gss_dev_win is a real NIT Windows-batch
+template. First run is DEV only. Do not paste cat/prd names.
+================================================================================
+
+
+SWAP THESE STRINGS BEFORE SAVE
+------------------------------
+  TOWER_NAME          = AWWXINNP
+                        Copy from the GREEN GSS Ansible Connection Test.
+                        If that job still says a different Name, use
+                        THAT exact string (Manage Jenkins → Ansible Tower).
+                        Eric's tower is AWWXINNP. Do not leave A00M1DNP
+                        if that was the name Mahmoud had to replace.
+  JOB_TEMPLATE        = devops_deploy_batch_gss_dev_win
+                        Exact NIT name. Case-sensitive. Underscores.
+  CREDENTIAL_ID       = ucd_1369_ebs
+                        Same ID the Connection Test used.
+
+  extraVars stays ''  until NIT says the batch template needs the
+                      Deploy Request JSON (docs/deploy-request/).
+
+
+CREATE THE NEW JOB
+------------------
+1. On the VDI open https://ebs.usps.gov
+2. Applications → 1369 - GSS
+3. New Item.
+4. Name:  GSS Batch Deploy DEV
+5. Type:  Pipeline.  Copy from: leave BLANK.
+   Do not copy the official sample (that sample still uses foo).
+6. OK.
+7. Pipeline → Definition: Pipeline script.
+8. Paste START PASTE through END PASTE.
+9. Groovy Sandbox CHECKED.
+10. Confirm TOWER_NAME matches the green Connection Test.
+11. Save.
+
+
+RUN
+---
+1. Job page → Build Now.
+2. Open Console Output.
+
+PASS:
+
+  Beginning Ansible Tower Run on Tower AWWXINNP
+  Looking up Job Template devops_deploy_batch_gss_dev_win
+  No "Unable to get any results when looking up ..."
+  No "Username/password invalid"
+  Tower job launched (full logs)
+
+FAIL:
+
+  Unable to get any results when looking up devops_deploy_batch_gss_dev_win
+    Name mismatch, or ucd_1369_ebs cannot see the template yet.
+    Eric granted access after the Connection Test. Ask NIT if
+    Access on that template is missing.
+
+  Username/password invalid
+    Same credential as Connection Test. If Connection Test is
+    still green, you pointed at a different tower Name.
+
+  Wrong Tower (A00M1DNP)
+    Replace TOWER_NAME with AWWXINNP (or the Name on the green
+    Connection Test). This is what Mahmoud had to do.
+
+  JOB_TEMPLATE is foo
+    Wrong file. foo stays on the Connection Test job.
+
+  JOB_TEMPLATE is GSSWeb-IIS-Deploy
+    Invented name. NIT did not send that. Use the devops_deploy_
+    batch_gss_*_win names.
+
+  JOB_TEMPLATE is ..._cat_win or ..._prd_win
+    Stop. Change Request first. This paste is DEV only.
+
+
+NEXT
+----
+  DEV green → SIT: same paste, JOB_TEMPLATE =
+    devops_deploy_batch_gss_sit_win
+  CAT/PRD: Change Request + docs/deploy-request/
+  extraVars: only when NIT says the batch template needs the
+    Deploy Request JSON (do not invent IIS extraVars).
+
+
+================================================================================
+START PASTE
+================================================================================
+pipeline {
+    agent {
+        label 'ansible'
+    }
+
+    environment {
+        // Copy from the GREEN GSS Ansible Connection Test.
+        // Eric: tower AWWXINNP. Mahmoud had to replace the old Name.
+        TOWER_NAME = 'AWWXINNP'
+        // NIT Job Template (DEV). Not foo. Not GSSWeb-IIS-Deploy.
+        JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
+        CREDENTIAL_ID = 'ucd_1369_ebs'
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Guard not CAT/PRD template') {
+            steps {
+                script {
+                    def t = env.JOB_TEMPLATE ?: ''
+                    if (t.contains('_cat_') || t.contains('_prd_')) {
+                        error('CAT/PRD template requires a Change Request. This job is DEV only (devops_deploy_batch_gss_dev_win).')
+                    }
+                    if (t == 'foo') {
+                        error('JOB_TEMPLATE=foo is the Connection Test dummy. Use devops_deploy_batch_gss_dev_win.')
+                    }
+                }
+            }
+        }
+
+        stage('Launch NIT DEV template') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.CREDENTIAL_ID}"
+                echo "Same ansibleTower shape as GSS Ansible Connection Test. extraVars empty."
+                ansibleTower(
+                    towerServer: env.TOWER_NAME,
+                    towerCredentialsId: env.CREDENTIAL_ID,
+                    templateType: 'job',
+                    jobTemplate: env.JOB_TEMPLATE,
+                    extraVars: '',
+                    towerLogLevel: 'full',
+                    verbose: true,
+                    async: false
+                )
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Tower launched ${env.JOB_TEMPLATE} on ${env.TOWER_NAME} as ${env.CREDENTIAL_ID}."
+        }
+        failure {
+            echo "Failed. See docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt"
+        }
+    }
+}
+================================================================================
+END PASTE
+================================================================================

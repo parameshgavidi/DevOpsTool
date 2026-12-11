@@ -1,0 +1,268 @@
+================================================================================
+EBS JENKINS — LAUNCH NIT GSS BATCH TEMPLATE (FROM CONNECTION TEST)
+File: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt
+
+Follow-along notepad. Do these steps ON THE USPS VDI, in this order.
+Goal: same ansibleTower() call as the GREEN GSS Ansible Connection
+Test, pointed at Eric's real DEV template (not foo).
+
+This is the NEXT job after:
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+      Dummy Job Template foo. Credential + tower Name check.
+      Mahmoud replaced the Tower name with AWWXINNP and it ran.
+
+Paste file for the Pipeline script:
+
+  docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+
+NIT names (from Eric Honaker email):
+
+  docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+
+New job name (this notepad):
+
+  GSS Batch Deploy DEV
+  Full name:  app/1369/GSS Batch Deploy DEV
+
+This is NOT:
+  - the Connection Test (leave foo there)
+  - GSS Web Build (zip only)
+  - invented Job Template GSSWeb-IIS-Deploy
+  - CAT / PRD (Change Request first)
+
+THIS TEMPLATE CAN TOUCH DEV WINDOWS.
+It is not dummy foo. First run is DEV only.
+================================================================================
+
+
+WHAT YOUR EMAILS ALREADY TELL YOU
+---------------------------------
+1) Eric Honaker (NIT Infrastructure Design) created:
+
+     devops_deploy_batch_gss_dev_win
+     devops_deploy_batch_gss_sit_win
+     devops_deploy_batch_gss_cat_win
+     devops_deploy_batch_gss_prd_win
+
+2) He would not grant UDC access to DEV/SIT templates until
+   Ansible Connection Test ran against tower AWWXINNP.
+
+3) Mahmoud ran GSS (1369) Ansible Connection Test with
+   ucd_1369_ebs. EBS + Diane said OK. First Tower Name was
+   wrong; he replaced it and re-ran.
+
+4) Eric then granted access to those templates.
+
+So: Connection Test = done. Next = launch the DEV template
+with the SAME Jenkins step (ansibleTower), new jobTemplate.
+
+
+PLACEHOLDERS — swap before Save
+-------------------------------
+  JENKINS_URL          = https://ebs.usps.gov
+  NEW_JOB_NAME         = GSS Batch Deploy DEV
+  TOWER_NAME           = AWWXINNP
+                         (copy from the GREEN Connection Test)
+  CREDENTIAL_ID        = ucd_1369_ebs
+  JOB_TEMPLATE         = devops_deploy_batch_gss_dev_win
+  AGENT_LABEL          = ansible
+
+Do not put Tower passwords or ucd_1369_ebs secrets in Git.
+
+
+--------------------------------------------------------------------------------
+HOW TO READ THIS NOTEPAD
+--------------------------------------------------------------------------------
+PART 1  Confirm Connection Test is green on AWWXINNP
+PART 2  Confirm you will use Eric's DEV name (not foo)
+PART 3  Create the new Pipeline job
+PART 4  Paste and Save
+PART 5  Build Now (DEV)
+PART 6  Decide pass / fail
+PART 7  SIT / CAT / PRD
+PART 8  Troubleshooting
+
+If you only have 15 minutes: PART 1, 3, 4, 5, 6.
+
+
+================================================================================
+PART 1 — CONFIRM THE CONNECTION TEST (ALREADY DONE)
+================================================================================
+Open the job Mahmoud ran:
+
+  Applications / 1369 - GSS / GSS Ansible Connection Test
+  (or sample/Ansible/Ansible Connection Test if that is the green one)
+
+Box 1 must have launched a template (foo) with ucd_1369_ebs.
+Tower Name in the console must be the one that worked.
+
+Write it down:
+
+  TOWER_NAME (green) = __________________
+  (Eric said AWWXINNP. Use the exact Jenkins Name from that log.)
+
+If Box 1 is still "looking up foo" with zero results, stop.
+Finish:
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
+
+If Box 1 failed until you replaced A00M1DNP → AWWXINNP, the
+new job must use AWWXINNP. Do not paste A00M1DNP again.
+
+
+================================================================================
+PART 2 — THE NAME YOU WILL LOOK UP
+================================================================================
+Connection Test looked up:  foo
+This job looks up:          devops_deploy_batch_gss_dev_win
+
+Copy that string. Underscores. All lowercase except nothing —
+it is all lowercase with underscores.
+
+Do not type GSSWeb-IIS-Deploy. NIT did not send that name.
+Do not type foo.
+
+
+================================================================================
+PART 3 — CREATE THE NEW JOB
+================================================================================
+1. https://ebs.usps.gov → Applications → 1369 - GSS
+2. New Item → GSS Batch Deploy DEV → Pipeline
+3. Copy from: BLANK
+4. OK
+
+
+================================================================================
+PART 4 — PASTE
+================================================================================
+1. Pipeline → Definition: Pipeline script
+2. Paste START PASTE … END PASTE from:
+
+     docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+
+3. Confirm inside the script:
+
+     TOWER_NAME    = 'AWWXINNP'   (or your green Name)
+     JOB_TEMPLATE  = 'devops_deploy_batch_gss_dev_win'
+     CREDENTIAL_ID = 'ucd_1369_ebs'
+
+4. Groovy Sandbox CHECKED. Save.
+
+
+================================================================================
+PART 5 — BUILD NOW (DEV ONLY)
+================================================================================
+1. Build Now.
+2. Console Output.
+
+You should see the same two echo lines as the Connection Test,
+with the new template name:
+
+  Beginning Ansible Tower Run on Tower AWWXINNP
+  Looking up Job Template devops_deploy_batch_gss_dev_win
+
+
+================================================================================
+PART 6 — PASS / FAIL
+================================================================================
+PASS
+  Template launched. No lookup miss. No invalid password.
+  Tower log imported (towerLogLevel full).
+
+FAIL — lookup zero results
+  Template name typo, or Access not granted to ucd_1369_ebs.
+  Reply to Eric: Connection Test is green; please confirm Access
+  on devops_deploy_batch_gss_dev_win for ucd_1369_ebs.
+
+FAIL — Username/password invalid
+  Wrong tower Name (A00M1DNP leftover) or wrong credential ID.
+
+FAIL — you set cat/prd in JOB_TEMPLATE
+  The paste Guard stage should error. Do not bypass it.
+
+
+================================================================================
+PART 7 — SIT / CAT / PRD
+================================================================================
+DEV green:
+
+  Copy the job (or swap JOB_TEMPLATE) to
+    devops_deploy_batch_gss_sit_win
+
+CAT / PRD:
+
+  Templates exist:
+    devops_deploy_batch_gss_cat_win
+    devops_deploy_batch_gss_prd_win
+  Do not launch them from Jenkins until a Change Request exists.
+  Payload shape: docs/deploy-request/README.txt
+
+extraVars:
+
+  This notepad leaves extraVars empty, like the Connection Test.
+  If Tower says a variable is required, ask NIT which keys.
+  Official Deploy Request keys are in docs/deploy-request/.
+  Do not invent IIS extraVars for a batch template.
+
+
+================================================================================
+PART 8 — TROUBLESHOOTING
+================================================================================
+Unable to get any results when looking up devops_deploy_batch_gss_dev_win
+  Underscore vs hyphen. Copy from Eric's email.
+  Template is a Workflow — this paste uses templateType: 'job'.
+  Access: Eric granted after Connection Test; confirm on the template.
+
+Wrong Tower
+  A00M1DNP was the sample / Pipeline Syntax name.
+  AWWXINNP is the tower Eric named. Mahmoud had to replace it.
+
+Queued forever
+  Label ansible matches no node. Same fix as Connection Test:
+  swap agent { label 'ansible' } to any / deploy.
+
+I pasted this into the Connection Test job
+  Wrong. Re-test Connection Test first with the given DEV
+  template (docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt).
+  This batch paste is Box 1 only, after that re-test is green.
+
+I used Jenkinsfile.ansible-tower-deploy
+  That file still talks about GSSWeb-IIS-Deploy + zip extraVars.
+  For Eric's batch templates, use THIS notepad first.
+
+
+================================================================================
+CHECKLIST
+================================================================================
+[ ] GSS Ansible Connection Test Box 1 is green (AWWXINNP)
+[ ] Did not reuse foo in this job
+[ ] JOB_TEMPLATE = devops_deploy_batch_gss_dev_win
+[ ] CREDENTIAL_ID = ucd_1369_ebs
+[ ] TOWER_NAME copied from the green Connection Test
+[ ] First run DEV only
+[ ] Did NOT launch cat/prd templates
+[ ] Did NOT type GSSWeb-IIS-Deploy
+
+
+RELATED FILES
+-------------
+  docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+      START PASTE / END PASTE
+
+  jenkins/Jenkinsfile.ansible-gss-batch
+      Same idea with ENVIRONMENT → template map (CAT/PRD guarded)
+
+  docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
+      Eric's four names + access sequence
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+      The job this was copied from (foo)
+
+  docs/deploy-request/README.txt
+      Deploy Request JSON if NIT later wants extraVars
+
+
+================================================================================
+END
+================================================================================
