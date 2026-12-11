@@ -2,31 +2,27 @@
 GSS BATCH DEV — FULL WORKING SCRIPT (PASTE THIS)
 File: docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
 
-This is the COMPLETE Pipeline script. It is not a diff.
+COMPLETE Pipeline script. Not a diff. No yml file.
 
-Same job as Build #9:
-  Applications / 1369 - GSS / GSS Ansible Connection Test
+Job:  Applications / 1369 - GSS / GSS Ansible Connection Test
 
-Same proven values:
+After paste you will see BUILD NOW. That is correct.
+Do not wait for Build with Parameters.
+
+How:
+  1. Paste START PASTE … END PASTE into Configure → Pipeline script.
+  2. Save.
+  3. Configure again. Change ONLY this line to your Artifactory URL:
+       DEPLOY_FILE_URL = 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL'
+  4. Save.
+  5. Click Build Now.
+
+Leave these as they are:
   TOWER_NAME     = Tower AWXWINNP
   JOB_TEMPLATE   = devops_deploy_batch_gss_dev_win
   CREDENTIAL     = ucd_1369_ebs
 
-The only new piece (fixes Build #9):
-  extraVars is set INSIDE this script:
-    deploy_file_url: '<the URL you type at Build with Parameters>'
-
-NO YML FILE.
-Do not paste docs/samples/tower-extra-vars-deploy-file-url.yml
-Do not paste a GitHub diff.
-Do not paste GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
-
-Steps (one by one):
-  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
-
-Copy only START PASTE through END PASTE into
-Configure → Pipeline script. Then Save.
-Then Build with Parameters → paste Artifactory URL → Build.
+Steps: docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
 ================================================================================
 
 ============ START PASTE ============
@@ -35,19 +31,12 @@ pipeline {
         label 'ansible'
     }
 
-    parameters {
-        string(
-            name: 'DEPLOY_FILE_URL',
-            defaultValue: 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL',
-            description: 'Artifactory URL of the payload zip. No yml file. This becomes extraVars deploy_file_url.'
-        )
-    }
-
     environment {
         TOWER_NAME = 'Tower AWXWINNP'
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
+        DEPLOY_FILE_URL = 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL'
     }
 
     options {
@@ -70,9 +59,9 @@ pipeline {
                     if (t == 'foo' || t.trim() == '') {
                         error('Set JOB_TEMPLATE=devops_deploy_batch_gss_dev_win.')
                     }
-                    def u = params.DEPLOY_FILE_URL?.trim()
+                    def u = env.DEPLOY_FILE_URL?.trim()
                     if (!u || u.contains('REPLACE_WITH_')) {
-                        error('No yml file is needed. Click Build with Parameters and paste the Artifactory payload URL into DEPLOY_FILE_URL.')
+                        error('Build Now is correct. Open Configure, set DEPLOY_FILE_URL to the Artifactory payload URL, Save, then click Build Now. No yml file. No Build with Parameters.')
                     }
                 }
             }
@@ -82,10 +71,10 @@ pipeline {
             steps {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
                 echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.VALID_CREDENTIAL_ID}"
-                echo "deploy_file_url=${params.DEPLOY_FILE_URL}"
+                echo "deploy_file_url=${env.DEPLOY_FILE_URL}"
                 script {
                     def extra = """---
-deploy_file_url: '${params.DEPLOY_FILE_URL}'
+deploy_file_url: '${env.DEPLOY_FILE_URL}'
 """
                     echo "Tower extraVars (inline, no yml file):\n${extra}"
                     ansibleTower(
@@ -129,7 +118,7 @@ deploy_file_url: '${params.DEPLOY_FILE_URL}'
             echo "Valid credential launched ${env.JOB_TEMPLATE} with deploy_file_url. Invalid credential was rejected."
         }
         failure {
-            echo "Failed. Follow docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt. Do not upload a yml file."
+            echo "Failed. Follow docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt. Click Build Now after setting DEPLOY_FILE_URL. Do not wait for Build with Parameters."
         }
     }
 }
