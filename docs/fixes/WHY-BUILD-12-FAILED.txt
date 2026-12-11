@@ -1,0 +1,88 @@
+================================================================================
+WHY BUILD #12 FAILED — AND THE FIX
+File: docs/fixes/WHY-BUILD-12-FAILED.txt
+
+Job: GSS Ansible Connection Test  #12  (00:18)
+     Tower job 15800
+     https://ansible-win-dev.usps.gov/#/jobs/15800
+================================================================================
+
+
+WHAT WORKED
+-----------
+  Guard                         green
+  Tower Name                    Tower AWXWINNP
+  Credential                    ucd_1369_ebs
+  Template                      devops_deploy_batch_gss_dev_win
+                                templateId=193
+  extraVars WAS sent            (this is NOT Build #9)
+  Housekeeping on localhost     ok=4 changed=2
+
+
+WHAT FAILED
+-----------
+  TASK [Download payload from Artifactory]
+    Request failed
+
+  PLAY RECAP  localhost  failed=1
+  [Ansible-Tower] ERROR: Job completed: jobId=15800, result=FAILED
+
+  extraVars that was sent:
+
+    deploy_file_url:
+      https://ebs.usps.gov/job/app/job/1369/job/Build/job/GSSWeb%20Build%20Pipeline/33/artifact/bin/gssweb_1.0.zip
+
+  That is a JENKINS artifact link. The playbook downloads from
+  ARTIFACTORY. Tower localhost has no Jenkins login, so the
+  HTTP request fails.
+
+
+THIS IS NOT
+-----------
+  Credentials                   Box 1 authenticated
+  Tower Name                    already proven
+  deploy_file_url undefined     that was Build #9
+  Invalid Credential            skipped because Box 1 failed first
+
+
+THE FIX
+-------
+Do not paste the ebs.usps.gov URL again.
+
+1. Open GSS Ansible Connection Test → Configure.
+2. Replace the whole Pipeline script with:
+
+     docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+     (START PASTE through END PASTE)
+
+   DEPLOY_FILE_URL in that script is already the Artifactory zip
+   from GSSWeb Build Pipeline #33 upload:
+
+     https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+3. Groovy Sandbox CHECKED. Save.
+4. Click Build Now. Do not use the Jenkins /artifact/ link.
+
+
+IF DOWNLOAD STILL REQUEST FAILED
+--------------------------------
+  Open the Artifactory URL on the VDI.
+
+  404: try the same path without /artifactory:
+
+    https://artifactory.usps.gov/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  401/403: Tower cannot read eir-1369-snapshot. Ask NIT.
+
+  Still Request failed: open Tower job 15800 / the new job
+  for the HTTP status. Ask NIT if deploy_file_url must be a
+  different Artifactory file (not the GSSWeb snapshot zip).
+
+
+DO NOT
+------
+  [ ] Use https://ebs.usps.gov/.../artifact/bin/gssweb_1.0.zip
+  [ ] Use the blue artifactory-build-info UI link
+  [ ] Change Tower AWXWINNP or ucd_1369_ebs
+  [ ] Upload a yml file
+================================================================================

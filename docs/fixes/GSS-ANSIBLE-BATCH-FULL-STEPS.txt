@@ -24,17 +24,14 @@ Use TWO files only:
 
 WHAT YOU NEED BEFORE STEP 1
 ---------------------------
-  Artifactory URL of the payload zip for this DEV run.
+  Build #12 failed: extraVars worked, then
+  TASK [Download payload from Artifactory] Request failed
+  because DEPLOY_FILE_URL was the Jenkins /artifact/ link.
 
-  How to copy it (do NOT use the Jenkins /artifact/ link):
-    docs/fixes/DEPLOY-FILE-URL-FROM-ARTIFACTORY.txt
+  Why + fix: docs/fixes/WHY-BUILD-12-FAILED.txt
 
-  Example shape (not a real URL):
-    https://artifactory.usps.gov/.../your-payload.zip
-
-  If you do not have it yet, still paste the script (STEP 3)
-  and click Build Now. Guard will fail on purpose until
-  you put a real URL in STEP 4.
+  The full script already has the Artifactory URL from
+  GSSWeb Build Pipeline #33. Do not paste ebs.usps.gov.
 
 
 STEP 1 — Open Jenkins
@@ -77,20 +74,16 @@ STEP 3 — Paste into the job
   8. The job page shows Build Now. That is expected.
 
 
-STEP 4 — Put the Artifactory URL in the script
-----------------------------------------------
+STEP 4 — Confirm DEPLOY_FILE_URL is Artifactory
+-----------------------------------------------
   1. Click Configure again.
-  2. Find this line:
-
-       DEPLOY_FILE_URL = 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL'
-
-  3. Replace ONLY the text inside the quotes with your
-     real Artifactory URL. Example:
-
-       DEPLOY_FILE_URL = 'https://artifactory.usps.gov/.../your-payload.zip'
-
-  4. Do not remove the quotes.
-  5. Click Save.
+  2. Find DEPLOY_FILE_URL. It must start with
+     https://artifactory.usps.gov
+     It must NOT contain ebs.usps.gov or /artifact/
+  3. Leave the Artifactory zip URL that is already in
+     GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt unless NIT gave
+     a different file.
+  4. Save.
 
 
 STEP 5 — Click Build Now
@@ -111,26 +104,28 @@ STEP 6 — Read the console
     extraVars shows deploy_file_url: 'https://....'
     TASK [Download payload from Artifactory] is NOT
       "'deploy_file_url' is undefined"
+      and is NOT "Request failed"
 
   Box 2 (Invalid Credential) failing the stage is OK.
 
 
-IF GUARD FAILS
---------------
-  Console says paste / set DEPLOY_FILE_URL
-    → you still have REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL
-    → go back to STEP 4, Save, Build Now again
+IF IT FAILS
+-----------
+  Guard: Jenkins artifact URL is not Artifactory
+    → you still have ebs.usps.gov in DEPLOY_FILE_URL
+    → paste GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt again
+
+  TASK Download payload from Artifactory → Request failed
+    → same as Build #12. You sent a Jenkins URL.
+    → docs/fixes/WHY-BUILD-12-FAILED.txt
 
   You still only see Build Now
     → that is correct. Keep using Build Now.
 
-  Same as Build #9: deploy_file_url is undefined
-    → old empty extraVars script is still in the job
-    → repeat STEP 3
-
 
 DO NOT
 ------
+  [ ] Use ebs.usps.gov /artifact/ as DEPLOY_FILE_URL
   [ ] Wait for "Build with Parameters"
   [ ] Upload a yml file
   [ ] Change TOWER_NAME or ucd_1369_ebs
