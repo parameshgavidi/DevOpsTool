@@ -26,6 +26,9 @@ WHAT YOU NEED BEFORE STEP 1
 ---------------------------
   Artifactory URL of the payload zip for this DEV run.
 
+  How to copy it (do NOT use the Jenkins /artifact/ link):
+    docs/fixes/DEPLOY-FILE-URL-FROM-ARTIFACTORY.txt
+
   Example shape (not a real URL):
     https://artifactory.usps.gov/.../your-payload.zip
 
