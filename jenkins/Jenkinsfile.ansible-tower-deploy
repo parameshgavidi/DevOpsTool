@@ -75,9 +75,9 @@ pipeline {
 
     environment {
         // --- PLACEHOLDERS (swap these to match Pipeline Syntax) ---
-        TOWER_NAME            = 'AWWXINNP'
-        // Eric: tower AWWXINNP. Copy from the GREEN Connection Test.
-        // If Pipeline Syntax printed a different Name, use that exact string.
+        TOWER_NAME            = 'A00M1DNP'
+        // Jenkins configuration Name (Pipeline Syntax dropdown).
+        // Do not use hostname AWWXINNP here — plugin looks up this Name.
         TOWER_CREDENTIAL_ID   = 'ucd_1369_ebs'
         ARTIFACT_ZIP          = 'gssweb-iis.zip'
         ARTIFACT_REL          = 'artifacts/gssweb-iis.zip'

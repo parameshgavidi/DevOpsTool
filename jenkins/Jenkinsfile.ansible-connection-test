@@ -17,7 +17,10 @@ pipeline {
     }
 
     environment {
-        TOWER_NAME = 'AWWXINNP'
+        // Jenkins Ansible Tower *Name* (Pipeline Syntax dropdown).
+        // Not Eric's hostname AWWXINNP — that is not in Jenkins config
+        // (console: "Ansible Tower server AWWXINNP does not exist").
+        TOWER_NAME = 'A00M1DNP'
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'

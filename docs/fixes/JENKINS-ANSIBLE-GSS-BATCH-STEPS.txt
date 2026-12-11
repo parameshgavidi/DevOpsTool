@@ -62,8 +62,8 @@ PLACEHOLDERS — swap before Save
 -------------------------------
   JENKINS_URL          = https://ebs.usps.gov
   NEW_JOB_NAME         = GSS Batch Deploy DEV
-  TOWER_NAME           = AWWXINNP
-                         (copy from the GREEN Connection Test)
+  TOWER_NAME           = A00M1DNP
+                         (Jenkins Name. Not hostname AWWXINNP.)
   CREDENTIAL_ID        = ucd_1369_ebs
   JOB_TEMPLATE         = devops_deploy_batch_gss_dev_win
   AGENT_LABEL          = ansible
@@ -107,8 +107,8 @@ Finish:
 
   docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
 
-If Box 1 failed until you replaced A00M1DNP → AWWXINNP, the
-new job must use AWWXINNP. Do not paste A00M1DNP again.
+If Box 1 failed with "AWWXINNP does not exist in Jenkins
+configuration", put A00M1DNP back. That is the Jenkins Name.
 
 
 ================================================================================
@@ -143,7 +143,7 @@ PART 4 — PASTE
 
 3. Confirm inside the script:
 
-     TOWER_NAME    = 'AWWXINNP'   (or your green Name)
+     TOWER_NAME    = 'A00M1DNP'   (Jenkins Name, not AWWXINNP)
      JOB_TEMPLATE  = 'devops_deploy_batch_gss_dev_win'
      CREDENTIAL_ID = 'ucd_1369_ebs'
 
@@ -215,8 +215,8 @@ Unable to get any results when looking up devops_deploy_batch_gss_dev_win
   Access: Eric granted after Connection Test; confirm on the template.
 
 Wrong Tower
-  A00M1DNP was the sample / Pipeline Syntax name.
-  AWWXINNP is the tower Eric named. Mahmoud had to replace it.
+  AWWXINNP does not exist in Jenkins configuration (Build #5).
+  Use A00M1DNP from Pipeline Syntax → Tower Server.
 
 Queued forever
   Label ansible matches no node. Same fix as Connection Test:

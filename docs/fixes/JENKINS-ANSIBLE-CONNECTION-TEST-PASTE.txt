@@ -36,7 +36,12 @@ Two stages (same as before):
      catchError so a good Box 1 can finish SUCCESS
 
   agent { label 'ansible' }
-  towerServer: AWWXINNP
+  towerServer: A00M1DNP
+               (Jenkins Name from Pipeline Syntax dropdown.
+                NOT Eric's hostname AWWXINNP — that string is
+                not in Jenkins configuration. Build #5 failed
+                with: Ansible Tower server AWWXINNP does not
+                exist in Jenkins configuration)
   towerCredentialsId: ucd_1369_ebs
   jobTemplate: devops_deploy_batch_gss_dev_win
   extraVars: ''
@@ -47,11 +52,31 @@ Do NOT type GSSWeb-IIS-Deploy.
 ================================================================================
 
 
+WHY BUILD #5 FAILED (Lam, Devi S — 22:54)
+-----------------------------------------
+  ERROR: Ansible Tower server AWWXINNP does not exist
+         in Jenkins configuration
+
+  The template was RIGHT:
+    devops_deploy_batch_gss_dev_win   (Eric's given DEV name)
+
+  The Tower string was WRONG for Jenkins:
+    AWWXINNP  = hostname Eric talks about (the real tower)
+    A00M1DNP  = Name in Manage Jenkins → Ansible Tower
+                (Pipeline Syntax "Tower Server" dropdown)
+
+  ansibleTower towerServer must match the Jenkins Name, not
+  the hostname. Copy the dropdown. If it says A00M1DNP, use
+  that. If it says "Tower A00M1DNP", use that exact string.
+
+
 SWAP THESE STRINGS BEFORE SAVE
 ------------------------------------
-  TOWER_NAME            = AWWXINNP
-                          Eric's tower. Mahmoud had to replace
-                          the old Name (A00M1DNP) and re-run.
+  TOWER_NAME            = A00M1DNP
+                          Jenkins configuration Name.
+                          Do NOT put AWWXINNP here — that is
+                          why #5 failed. Confirm in Pipeline
+                          Syntax → ansibleTower → Tower Server.
   JOB_TEMPLATE          = devops_deploy_batch_gss_dev_win
                           Eric's given DEV template. NOT foo.
                           After DEV Box 1 is green, swap to
@@ -91,7 +116,7 @@ RUN
 PASS for this paste:
 
   Stage Connection Successful
-    Beginning Ansible Tower Run on Tower AWWXINNP
+    Beginning Ansible Tower Run on Tower A00M1DNP
     Job template devops_deploy_batch_gss_dev_win launches
     No "Unable to get any results when looking up devops_deploy_batch_gss_dev_win"
     No "Username/password invalid" on THIS stage
@@ -105,6 +130,10 @@ FAIL:
 
   Box 1 looking up devops_deploy_batch_gss_dev_win with zero results
     Name mismatch, or Access not granted yet. Ask Eric.
+
+  Ansible Tower server AWWXINNP does not exist in Jenkins configuration
+    Build #5. TOWER_NAME must be the Jenkins dropdown Name
+    (A00M1DNP), not Eric's hostname. Swap and Build Now again.
 
   Box 1 Username/password invalid
     ucd_1369_ebs is wrong in Jenkins Credentials.
@@ -145,7 +174,7 @@ pipeline {
     }
 
     environment {
-        TOWER_NAME = 'AWWXINNP'
+        TOWER_NAME = 'A00M1DNP'
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
