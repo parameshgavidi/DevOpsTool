@@ -1,81 +1,14 @@
 ================================================================================
-GSS BATCH DEV — SCRIPT WITH deploy_file_url
+DO NOT PASTE THIS FILE
 File: docs/fixes/GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
 
-Use AFTER Build #9: Tower Name and credential already work.
-Build #9 failed only because extraVars did not include
-deploy_file_url (Artifactory download in pb_top.yml).
+This was a short add-on. It looked like a "diff" of the
+connection-test script and caused confusion.
 
-Job:  Applications / 1369 - GSS / GSS Ansible Connection Test
-      (or a new job GSS Batch Deploy DEV)
+Use these two files only:
 
-BEFORE SAVE: replace DEPLOY_FILE_URL with the Artifactory URL
-of the payload (zip) for this run. Leave the https:// placeholder
-and the job will stop with a clear error.
+  Steps:  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+  Script: docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
 
-Paste from "pipeline {" through the last "}".
+No yml file.
 ================================================================================
-
-pipeline {
-    agent {
-        label 'ansible'
-    }
-
-    environment {
-        TOWER_NAME = 'Tower AWXWINNP'
-        JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
-        VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
-        // Artifactory URL the playbook downloads. Build #9: this was missing.
-        DEPLOY_FILE_URL = 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL'
-    }
-
-    options {
-        timestamps()
-    }
-
-    stages {
-        stage('Guard extraVars') {
-            steps {
-                script {
-                    def u = env.DEPLOY_FILE_URL?.trim()
-                    if (!u || u.contains('REPLACE_WITH_')) {
-                        error('Build #9 failed: deploy_file_url is undefined. Set DEPLOY_FILE_URL to the Artifactory payload URL, Save, Build Now. Tower Name and ucd_1369_ebs are already proven.')
-                    }
-                }
-            }
-        }
-
-        stage('Launch NIT DEV template') {
-            steps {
-                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
-                echo "Job Template ${env.JOB_TEMPLATE} deploy_file_url=${env.DEPLOY_FILE_URL}"
-                script {
-                    def extra = """---
-deploy_file_url: '${env.DEPLOY_FILE_URL}'
-"""
-                    echo "Tower extraVars:\n${extra}"
-                    ansibleTower(
-                        towerServer: env.TOWER_NAME,
-                        towerCredentialsId: env.VALID_CREDENTIAL_ID,
-                        templateType: 'job',
-                        jobTemplate: env.JOB_TEMPLATE,
-                        jobType: 'run',
-                        extraVars: extra,
-                        towerLogLevel: 'full',
-                        verbose: true,
-                        async: false
-                    )
-                }
-            }
-        }
-    }
-
-    post {
-        success {
-            echo "Tower launched ${env.JOB_TEMPLATE} with deploy_file_url set."
-        }
-        failure {
-            echo "If the error is still deploy_file_url undefined, the extraVars key name may differ. Ask NIT. See docs/fixes/WHY-BUILD-9-FAILED.txt"
-        }
-    }
-}

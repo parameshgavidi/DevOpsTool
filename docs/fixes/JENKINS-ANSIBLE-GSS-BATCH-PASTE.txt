@@ -1,4 +1,20 @@
 ================================================================================
+STOP — DO NOT PASTE THIS FILE ANYMORE
+File: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+
+This paste still has extraVars: '' (empty). That is why
+Build #9 failed: deploy_file_url is undefined.
+
+No yml file is needed.
+
+Use instead:
+
+  Steps:  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+  Script: docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+================================================================================
+
+
+================================================================================
 GSS BATCH TEMPLATE — NEW PIPELINE JOB (PASTE THIS)
 File: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
 

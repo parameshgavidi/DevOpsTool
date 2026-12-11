@@ -25,10 +25,14 @@ Do not paste this header.
 
 Build #9: connection WORKED (templateId=193, jobId=15793).
 The playbook then failed: deploy_file_url is undefined.
-Next paste (pass the Artifactory URL):
 
-  docs/fixes/GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
-  docs/fixes/WHY-BUILD-9-FAILED.txt
+Do NOT keep pasting this file (extraVars is empty here).
+Do NOT use a yml file.
+
+Next (full working script + one-by-one steps):
+
+  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+  docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
 ================================================================================
 
 pipeline {

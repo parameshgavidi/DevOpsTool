@@ -63,14 +63,12 @@ We did not pass it, so Ansible stopped.
 WHAT TO DO NEXT
 ---------------
 1. Treat Build #9 as CONNECTION SUCCESS.
-2. Open the Tower job (link in the console) if you need the
-   full playbook list.
-3. Get the Artifactory URL of the file to deploy
-   (zip / payload NIT's batch template expects).
-4. Paste the next script, which sends extraVars:
+2. You do NOT need a yml file.
+3. Get the Artifactory URL of the payload zip.
+4. Follow the numbered steps, then paste the FULL script:
 
-     docs/fixes/GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
-     docs/samples/tower-extra-vars-deploy-file-url.yml
+     docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+     docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
 
 5. Ask NIT if more keys are required besides deploy_file_url
    (the official Deploy Request JSON is a different payload:

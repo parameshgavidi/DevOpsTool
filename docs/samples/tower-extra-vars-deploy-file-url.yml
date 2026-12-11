@@ -1,8 +1,10 @@
----
-# extraVars for Eric's Job Template devops_deploy_batch_gss_dev_win
-# Build #9 failed: 'deploy_file_url' is undefined in pb_top.yml
+# DO NOT USE THIS FILE.
 #
-# Replace the URL with the Artifactory path of THIS run's payload.
-# Do not put Tower passwords or ucd_1369_ebs secrets here.
-
-deploy_file_url: "REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL"
+# You do not need a yml file for Jenkins or Tower.
+# extraVars is already inside:
+#   docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+#
+# Steps:
+#   docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+#
+# This file caused confusion. Do not paste it. Do not upload it.
