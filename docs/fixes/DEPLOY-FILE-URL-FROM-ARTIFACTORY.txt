@@ -1,108 +1,72 @@
 ================================================================================
-DEPLOY_FILE_URL — USE ARTIFACTORY, NOT THE JENKINS ARTIFACT LINK
+DEPLOY_FILE_URL — PASTE THIS (FROM GSSWEB BUILD PIPELINE #33)
 File: docs/fixes/DEPLOY-FILE-URL-FROM-ARTIFACTORY.txt
-
-Job on screen:  GSS Ansible Connection Test
-                Build with Parameters → DEPLOY_FILE_URL
 ================================================================================
 
 
-WHAT YOU TYPED (WRONG KIND OF URL)
-----------------------------------
-  https://ebs.usps.gov/job/app/job/1369/job/Build/job/GSSWeb%20Build%20Pipeline/33/artifact/bin/gssweb_1.0.zip
-
-Decoded:
-
-  Jenkins job:  app/1369/Build/GSSWeb Build Pipeline
-  Build:        #33
-  Artifact:     bin/gssweb_1.0.zip
-
-That zip is real on Jenkins. It is NOT Artifactory.
-
-Eric's playbook task is:
-
-  TASK [Download payload from Artifactory]
-
-Tower must download from Artifactory. The ebs.usps.gov /artifact/
-link will fail (Tower has no Jenkins login) or is the wrong host.
+PASTE THIS INTO DEPLOY_FILE_URL
+-------------------------------
+  https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
 
 
-WHAT THE URL MUST LOOK LIKE
----------------------------
-  Starts with:
-
-    https://artifactory.usps.gov
-
-  Does NOT start with:
-
-    https://ebs.usps.gov
+DO THIS NOW
+-----------
+1. GSS Ansible Connection Test → Build with Parameters
+     (or Configure → DEPLOY_FILE_URL line → Save → Build Now)
+2. Delete the ebs.usps.gov link.
+3. Paste the URL above. One line. No quotes in the parameter box.
+4. Click Build.
 
 
-DO THIS (ONE BY ONE)
---------------------
+WHAT #33 CONSOLE SHOWED
+-----------------------
+  ZIP_OK bin\gssweb_1.0.zip          ← Jenkins local zip (RELEASE = 1.0)
+  Upload to Artifactory
+    status success, totals success=1  ← zip IS in Artifactory
+  === Artifactory done ===
+  Security Gate Status = PASS
 
-STEP 1 — Cancel the parameter page
-  On "Pipeline GSS Ansible Connection Test"
-  click Cancel. (If you already clicked Build, let it finish
-  and then use a new Build with Parameters.)
+  The blue link in the console is NOT the zip:
 
+    https://artifactory.usps.gov/ui/builds/app%20::%201369%20::%20Build%20::%20GSSWeb%20Build%20Pipeline/33/...
+    ?buildRepo=artifactory-build-info
 
-STEP 2 — Open the build that made the zip
-  Jenkins → Applications → 1369 - GSS → Build
-        → GSSWeb Build Pipeline → #33
-        → Console Output
-
-
-STEP 3 — Copy the Artifactory URL from that console
-  Search the console for:
-
-    jf rt upload
-    artifactory.usps.gov
-
-  Copy the full https URL of the zip that was uploaded.
-  It should look like (SHAPE ONLY — yours will differ):
-
-    https://artifactory.usps.gov/.../gssweb...zip
-
-  If #33 never uploaded, there is no URL yet.
-  Re-run GSSWeb Build Pipeline until upload is green,
-  then copy from THAT console. Do not invent the path.
+  That is JFrog BUILD INFO (metadata). Do not put it in DEPLOY_FILE_URL.
 
 
-STEP 4 — Paste into the Connection Test
-  GSS Ansible Connection Test
-    → Build with Parameters  (or Configure → DEPLOY_FILE_URL
-       then Save → Build Now)
-    → DEPLOY_FILE_URL = the Artifactory URL from STEP 3
-    → Build
+HOW THAT ZIP URL WAS BUILT
+--------------------------
+  Same pipeline as #33 (CLASSIC6):
+
+    jf rt upload bin\gssweb_1.0.zip
+      eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  Local Jenkins name:     bin/gssweb_1.0.zip          (underscore)
+  Artifactory file name:  gssweb-1.0-SNAPSHOT.zip    (hyphens)
+
+  Do not use:
+
+    https://ebs.usps.gov/.../artifact/bin/gssweb_1.0.zip
 
 
-STEP 5 — Console of the Connection Test
-  PASS start:
-    extraVars shows deploy_file_url: 'https://artifactory.usps.gov...'
-    TASK [Download payload from Artifactory]
-      is NOT "'deploy_file_url' is undefined"
+IF TOWER DOWNLOAD 404s
+----------------------
+  On the VDI, open the paste URL in the browser.
 
-  FAIL:
-    still ebs.usps.gov in extraVars
-      → you pasted the Jenkins artifact link again. Repeat STEP 3.
+  If 404, try without the extra /artifactory path:
 
-    401 / 403 / 404 on download
-      → URL is wrong, or ucd cannot read that Artifactory path.
-        Open the URL in the browser while on the VDI.
-        Ask NIT if this template wants a different payload file.
+    https://artifactory.usps.gov/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  Or open the blue build-info link → Artifacts → the zip
+  → copy that file's download URL → paste that instead.
+
+  401/403: ucd / Tower cannot read eir-1369-snapshot. Ask NIT.
 
 
 DO NOT
 ------
-  [ ] Use https://ebs.usps.gov/.../artifact/...
-  [ ] Invent https://artifactory.usps.gov/... if #33 has no upload
+  [ ] Use ebs.usps.gov /artifact/
+  [ ] Use the blue buildInfoUiUrl (artifactory-build-info)
   [ ] Upload a yml file
   [ ] Change Tower AWXWINNP or ucd_1369_ebs
-
-
-RELATED
--------
-  Steps:  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
-  Script: docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
 ================================================================================
