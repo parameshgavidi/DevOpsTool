@@ -9,14 +9,16 @@ Job:  Applications / 1369 - GSS / GSS Ansible Connection Test
 After paste you will see BUILD NOW. That is correct.
 Do not wait for Build with Parameters.
 
-How (fixes Build #12 "Request failed"):
-  1. Paste START PASTE … END PASTE into Configure → Pipeline script.
-  2. DEPLOY_FILE_URL is already the Artifactory zip from GSSWeb
-     Build Pipeline #33. Do not put the ebs.usps.gov /artifact/ URL.
-  3. Save.
-  4. Click Build Now.
+How (fixes Build #14 host_list undefined):
+  1. Ask NIT/GSS for the DEV Windows host or Tower group
+     (host_list). Do not guess.
+  2. Paste START PASTE … END PASTE into Configure → Pipeline script.
+  3. Change ONLY:
+       HOST_LIST = 'REPLACE_WITH_DEV_HOST_LIST'
+  4. Leave DEPLOY_FILE_URL (Artifactory zip) as it is.
+  5. Save. Click Build Now.
 
-Why #12 failed: docs/fixes/WHY-BUILD-12-FAILED.txt
+Why #14 failed: docs/fixes/WHY-BUILD-14-FAILED.txt
 
 Leave these as they are:
   TOWER_NAME     = Tower AWXWINNP
@@ -38,6 +40,7 @@ pipeline {
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
         DEPLOY_FILE_URL = 'https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip'
+        HOST_LIST = 'REPLACE_WITH_DEV_HOST_LIST'
     }
 
     options {
@@ -67,6 +70,10 @@ pipeline {
                     if (u.contains('ebs.usps.gov') || u.contains('/artifact/')) {
                         error('Build #12: Jenkins artifact URL is not Artifactory. TASK Download payload from Artifactory → Request failed. Use https://artifactory.usps.gov/... not ebs.usps.gov. See docs/fixes/WHY-BUILD-12-FAILED.txt')
                     }
+                    def h = env.HOST_LIST?.trim()
+                    if (!h || h.contains('REPLACE_WITH_')) {
+                        error('Build #14: host_list is undefined in pb_top.yml (Execute on Windows hosts). Set HOST_LIST to the DEV Windows hostname or Tower inventory group from NIT. Do not guess. See docs/fixes/WHY-BUILD-14-FAILED.txt')
+                    }
                 }
             }
         }
@@ -76,9 +83,11 @@ pipeline {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
                 echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.VALID_CREDENTIAL_ID}"
                 echo "deploy_file_url=${env.DEPLOY_FILE_URL}"
+                echo "host_list=${env.HOST_LIST}"
                 script {
                     def extra = """---
 deploy_file_url: '${env.DEPLOY_FILE_URL}'
+host_list: '${env.HOST_LIST}'
 """
                     echo "Tower extraVars (inline, no yml file):\n${extra}"
                     ansibleTower(
@@ -122,7 +131,7 @@ deploy_file_url: '${env.DEPLOY_FILE_URL}'
             echo "Valid credential launched ${env.JOB_TEMPLATE} with deploy_file_url. Invalid credential was rejected."
         }
         failure {
-            echo "Failed. See docs/fixes/WHY-BUILD-12-FAILED.txt. Do not use ebs.usps.gov /artifact/ in DEPLOY_FILE_URL."
+            echo "Failed. See docs/fixes/WHY-BUILD-14-FAILED.txt. host_list must be the DEV host from NIT."
         }
     }
 }
