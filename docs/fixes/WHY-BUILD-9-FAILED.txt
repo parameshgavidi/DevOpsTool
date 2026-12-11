@@ -1,0 +1,79 @@
+================================================================================
+WHY BUILD #9 FAILED — NOT CREDENTIALS, NOT TOWER NAME
+File: docs/fixes/WHY-BUILD-9-FAILED.txt
+
+Job: GSS Ansible Connection Test  #9  (23:33)
+================================================================================
+
+
+WHAT WORKED (connection is green)
+---------------------------------
+Guard Tower Name              GREEN
+Jenkins found Tower Name      Tower AWXWINNP
+Jenkins credential            ucd_1369_ebs
+Job Template                  devops_deploy_batch_gss_dev_win
+                              resolved templateId=193
+Tower accepted the job        jobId=15793
+Tower URL
+  https://ansible-win-dev.usps.gov/#/jobs/15793
+
+Housekeeping tasks on localhost were OK (timestamp, payload dir,
+attachment dir). That is Jenkins → Tower → template working.
+
+
+WHAT FAILED (the playbook, after connect)
+-----------------------------------------
+TASK [Download payload from Artifactory]
+
+  'deploy_file_url' is undefined
+
+  Playbook: /runner/project/pb_top.yml  (line ~28)
+  PLAY RECAP: localhost  ok=4  changed=2  failed=1
+
+  [Ansible-Tower] ERROR: Job completed: jobId=15793, result=FAILED
+
+Box 2 (Invalid Credential) was skipped because Box 1 failed first.
+That is expected. It is not a second credentials problem.
+
+
+THIS IS NOT
+-----------
+  Username/password invalid     ← credentials would look like that
+  Tower server does not exist   ← Builds #5 and #7
+  Unable to look up template    ← foo / wrong name
+  Guard Tower Name failed       ← that was Build #8
+
+
+WHY
+---
+Eric's template devops_deploy_batch_gss_dev_win is a REAL
+Windows-batch deploy, not dummy foo.
+
+Our first paste sent extraVars: ''  (empty), same as the
+dummy connection test.
+
+The playbook then tried to download the payload from
+Artifactory and needs:
+
+  deploy_file_url
+
+We did not pass it, so Ansible stopped.
+
+
+WHAT TO DO NEXT
+---------------
+1. Treat Build #9 as CONNECTION SUCCESS.
+2. You do NOT need a yml file.
+3. Get the Artifactory URL of the payload zip.
+4. Follow the numbered steps, then paste the FULL script:
+
+     docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+     docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+
+5. Ask NIT if more keys are required besides deploy_file_url
+   (the official Deploy Request JSON is a different payload:
+    docs/deploy-request/README.txt).
+
+Do not change TOWER_NAME or ucd_1369_ebs. Those are proven.
+Do not launch CAT/PRD templates.
+================================================================================

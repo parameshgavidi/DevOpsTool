@@ -1,0 +1,10 @@
+# DO NOT USE THIS FILE.
+#
+# You do not need a yml file for Jenkins or Tower.
+# extraVars is already inside:
+#   docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+#
+# Steps:
+#   docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+#
+# This file caused confusion. Do not paste it. Do not upload it.

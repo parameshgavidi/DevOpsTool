@@ -1,0 +1,136 @@
+================================================================================
+GSS BATCH DEV — FULL WORKING SCRIPT (PASTE THIS)
+File: docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+
+This is the COMPLETE Pipeline script. It is not a diff.
+
+Same job as Build #9:
+  Applications / 1369 - GSS / GSS Ansible Connection Test
+
+Same proven values:
+  TOWER_NAME     = Tower AWXWINNP
+  JOB_TEMPLATE   = devops_deploy_batch_gss_dev_win
+  CREDENTIAL     = ucd_1369_ebs
+
+The only new piece (fixes Build #9):
+  extraVars is set INSIDE this script:
+    deploy_file_url: '<the URL you type at Build with Parameters>'
+
+NO YML FILE.
+Do not paste docs/samples/tower-extra-vars-deploy-file-url.yml
+Do not paste a GitHub diff.
+Do not paste GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
+
+Steps (one by one):
+  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+
+Copy only START PASTE through END PASTE into
+Configure → Pipeline script. Then Save.
+Then Build with Parameters → paste Artifactory URL → Build.
+================================================================================
+
+============ START PASTE ============
+pipeline {
+    agent {
+        label 'ansible'
+    }
+
+    parameters {
+        string(
+            name: 'DEPLOY_FILE_URL',
+            defaultValue: 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL',
+            description: 'Artifactory URL of the payload zip. No yml file. This becomes extraVars deploy_file_url.'
+        )
+    }
+
+    environment {
+        TOWER_NAME = 'Tower AWXWINNP'
+        JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
+        VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
+        INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
+    }
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Guard Tower Name and template') {
+            steps {
+                script {
+                    def n = env.TOWER_NAME?.trim()
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', 'AWXWINNP', '']
+                    if (!n || n in bad) {
+                        error('Use TOWER_NAME = Tower AWXWINNP (Pipeline Syntax dropdown, including the word Tower and the space).')
+                    }
+                    def t = env.JOB_TEMPLATE ?: ''
+                    if (t.contains('_cat_') || t.contains('_prd_')) {
+                        error('This job is DEV only. Do not use CAT/PRD templates.')
+                    }
+                    if (t == 'foo' || t.trim() == '') {
+                        error('Set JOB_TEMPLATE=devops_deploy_batch_gss_dev_win.')
+                    }
+                    def u = params.DEPLOY_FILE_URL?.trim()
+                    if (!u || u.contains('REPLACE_WITH_')) {
+                        error('No yml file is needed. Click Build with Parameters and paste the Artifactory payload URL into DEPLOY_FILE_URL.')
+                    }
+                }
+            }
+        }
+
+        stage('Connection Successful') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.VALID_CREDENTIAL_ID}"
+                echo "deploy_file_url=${params.DEPLOY_FILE_URL}"
+                script {
+                    def extra = """---
+deploy_file_url: '${params.DEPLOY_FILE_URL}'
+"""
+                    echo "Tower extraVars (inline, no yml file):\n${extra}"
+                    ansibleTower(
+                        towerServer: env.TOWER_NAME,
+                        towerCredentialsId: env.VALID_CREDENTIAL_ID,
+                        templateType: 'job',
+                        jobTemplate: env.JOB_TEMPLATE,
+                        jobType: 'run',
+                        extraVars: extra,
+                        towerLogLevel: 'full',
+                        verbose: true,
+                        async: false
+                    )
+                }
+            }
+        }
+
+        stage('Invalid Credential') {
+            steps {
+                echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
+                echo "Negative test: Username/password should be invalid"
+                catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
+                    ansibleTower(
+                        towerServer: env.TOWER_NAME,
+                        towerCredentialsId: env.INVALID_CREDENTIAL_ID,
+                        templateType: 'job',
+                        jobTemplate: env.JOB_TEMPLATE,
+                        jobType: 'run',
+                        extraVars: '',
+                        towerLogLevel: 'full',
+                        verbose: true,
+                        async: false
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Valid credential launched ${env.JOB_TEMPLATE} with deploy_file_url. Invalid credential was rejected."
+        }
+        failure {
+            echo "Failed. Follow docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt. Do not upload a yml file."
+        }
+    }
+}
+============ END PASTE ==============

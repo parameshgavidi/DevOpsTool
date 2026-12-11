@@ -1,14 +1,16 @@
 // EBS job:  Applications / 1369 - GSS / GSS Batch Deploy DEV
 // Full name: app/1369/GSS Batch Deploy DEV
 //
-// Same ansibleTower() shape as the GREEN GSS Ansible Connection Test
-// (label ansible, ucd_1369_ebs, extraVars '', towerLogLevel full).
+// Same ansibleTower() shape as GSS Ansible Connection Test
+// (label ansible, ucd_1369_ebs, towerLogLevel full).
+// extraVars sends deploy_file_url (Build #9 failed when this was empty).
 // Job Template is NIT's real GSS Windows-batch template, not foo.
 //
-// PASTE FILE (create a NEW job from this):
-//   docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
-// STEPS:
-//   docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt
+// PASTE FILE:
+//   docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+// STEPS (one by one):
+//   docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+// No yml file. extraVars is inline (deploy_file_url).
 // NIT names:
 //   docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
 //
@@ -24,6 +26,11 @@ pipeline {
             name: 'ENVIRONMENT',
             choices: ['DEV', 'SIT', 'CAT', 'PRD'],
             description: 'Picks the NIT template. CAT/PRD stop until a Change Request is approved.'
+        )
+        string(
+            name: 'DEPLOY_FILE_URL',
+            defaultValue: 'REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL',
+            description: 'Artifactory URL of the payload zip. No yml file. Sent as extraVars deploy_file_url.'
         )
     }
 
@@ -80,6 +87,10 @@ pipeline {
                     if (t == 'foo' || t == 'GSSWeb-IIS-Deploy') {
                         error("JOB_TEMPLATE=${t} is not an NIT GSS batch template. Use devops_deploy_batch_gss_dev_win.")
                     }
+                    def u = params.DEPLOY_FILE_URL?.trim()
+                    if (!u || u.contains('REPLACE_WITH_')) {
+                        error('No yml file is needed. Build with Parameters and paste the Artifactory payload URL into DEPLOY_FILE_URL.')
+                    }
                 }
             }
         }
@@ -88,17 +99,23 @@ pipeline {
             steps {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
                 echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.CREDENTIAL_ID}"
-                echo "Same ansibleTower shape as GSS Ansible Connection Test. extraVars empty."
-                ansibleTower(
-                    towerServer: env.TOWER_NAME,
-                    towerCredentialsId: env.CREDENTIAL_ID,
-                    templateType: 'job',
-                    jobTemplate: env.JOB_TEMPLATE,
-                    extraVars: '',
-                    towerLogLevel: 'full',
-                    verbose: true,
-                    async: false
-                )
+                echo "deploy_file_url=${params.DEPLOY_FILE_URL}"
+                script {
+                    def extra = """---
+deploy_file_url: '${params.DEPLOY_FILE_URL}'
+"""
+                    echo "Tower extraVars (inline, no yml file):\n${extra}"
+                    ansibleTower(
+                        towerServer: env.TOWER_NAME,
+                        towerCredentialsId: env.CREDENTIAL_ID,
+                        templateType: 'job',
+                        jobTemplate: env.JOB_TEMPLATE,
+                        extraVars: extra,
+                        towerLogLevel: 'full',
+                        verbose: true,
+                        async: false
+                    )
+                }
             }
         }
     }
@@ -108,7 +125,7 @@ pipeline {
             echo "Tower launched ${env.JOB_TEMPLATE} on ${env.TOWER_NAME} as ${env.CREDENTIAL_ID}."
         }
         failure {
-            echo "Failed. See docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-STEPS.txt"
+            echo "Failed. See docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt"
         }
     }
 }

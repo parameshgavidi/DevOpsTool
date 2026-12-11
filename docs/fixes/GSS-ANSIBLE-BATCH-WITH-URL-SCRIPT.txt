@@ -1,0 +1,14 @@
+================================================================================
+DO NOT PASTE THIS FILE
+File: docs/fixes/GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
+
+This was a short add-on. It looked like a "diff" of the
+connection-test script and caused confusion.
+
+Use these two files only:
+
+  Steps:  docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+  Script: docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+
+No yml file.
+================================================================================

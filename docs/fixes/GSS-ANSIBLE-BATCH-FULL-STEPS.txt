@@ -1,0 +1,160 @@
+================================================================================
+ONE-BY-ONE STEPS — GSS BATCH DEV (AFTER BUILD #9)
+File: docs/fixes/GSS-ANSIBLE-BATCH-FULL-STEPS.txt
+
+Do these on the USPS VDI, in this order. Stop if a step fails.
+
+
+DO WE NEED THE YML FILE?
+------------------------
+NO.
+
+Do not open, paste, or upload:
+  docs/samples/tower-extra-vars-deploy-file-url.yml
+
+That yml was only a picture of extraVars. Jenkins already
+sends extraVars inside the Pipeline script.
+
+Use TWO files only:
+
+  1. THIS file          (the steps)
+  2. GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt   (the script)
+
+Ignore GitHub "Files changed" / diff view.
+Ignore GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt (old short file).
+
+
+WHAT YOU NEED BEFORE STEP 1
+---------------------------
+  Artifactory URL of the payload zip for this DEV run.
+
+  Example shape (not a real URL — yours will differ):
+    https://artifactory.usps.gov/.../your-payload.zip
+
+  If you do not have that URL yet, get it from Artifactory
+  (or NIT). Do not invent it. Do not leave REPLACE_WITH_...
+
+
+STEP 1 — Open Jenkins
+---------------------
+  Browser:  https://ebs.usps.gov
+  Folder:   Applications → 1369 - GSS
+  Job:      GSS Ansible Connection Test
+            (same job as Build #9)
+
+
+STEP 2 — Open the new script
+----------------------------
+  On your machine / repo, open ONLY:
+
+    docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+
+  Find the lines:
+
+    ============ START PASTE ============
+    ============ END PASTE ==============
+
+  Copy everything BETWEEN those two lines.
+  Do not copy the header above START PASTE.
+  Do not copy END PASTE itself.
+
+
+STEP 3 — Replace the job script
+-------------------------------
+  1. In the Jenkins job, click Configure.
+  2. Scroll to Pipeline → Definition: Pipeline script.
+  3. Select ALL of the old script. Delete it.
+  4. Paste the block you copied in STEP 2.
+  5. Groovy Sandbox: leave CHECKED.
+  6. Confirm these four lines are in the pasted script
+     (do not change them):
+
+       TOWER_NAME            = 'Tower AWXWINNP'
+       JOB_TEMPLATE          = 'devops_deploy_batch_gss_dev_win'
+       VALID_CREDENTIAL_ID   = 'ucd_1369_ebs'
+       INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
+
+  7. Click Save.
+
+
+STEP 4 — First Save: Build with Parameters appears
+--------------------------------------------------
+  After Save, the job page should show
+  "Build with Parameters" (not only "Build Now").
+
+  If you still see only Build Now:
+    open Configure, Save again, refresh the job page.
+
+
+STEP 5 — Paste the Artifactory URL
+----------------------------------
+  1. Click Build with Parameters.
+  2. Box: DEPLOY_FILE_URL
+  3. Delete REPLACE_WITH_ARTIFACTORY_PAYLOAD_URL
+  4. Paste your real Artifactory payload URL
+  5. Click Build.
+
+  There is no yml upload on this page.
+
+
+STEP 6 — Watch Console Output
+-----------------------------
+  Open the new build → Console Output.
+
+  Pass through Guard:
+    you did not leave REPLACE_WITH_ in the URL
+
+  Pass through Box 1 (Connection Successful):
+    Beginning Ansible Tower Run on Tower Tower AWXWINNP
+    Job Template devops_deploy_batch_gss_dev_win
+    templateId=193
+    extraVars shows:
+      deploy_file_url: 'https://....'
+    TASK [Download payload from Artifactory]  is NOT
+      "'deploy_file_url' is undefined"
+
+  Box 2 (Invalid Credential) is supposed to fail the
+  stage (catchError). That is OK.
+
+
+WHAT SUCCESS LOOKS LIKE
+-----------------------
+  Guard                         green
+  Connection Successful         green
+  Invalid Credential            red stage, job still SUCCESS
+                                (same as a good connection test)
+  Download payload from Artifactory
+                                no "undefined" error
+
+
+WHAT FAILURE LOOKS LIKE
+-----------------------
+  Guard:
+    "paste the Artifactory payload URL into DEPLOY_FILE_URL"
+    → you skipped STEP 5. Go back. No yml file will fix this.
+
+  Same as Build #9:
+    'deploy_file_url' is undefined
+    → old script is still in the job. Repeat STEP 3.
+
+  Username/password invalid on Box 1
+    → credentials. Not this script. Do not change
+      ucd_1369_ebs or Tower AWXWINNP.
+
+  Download from Artifactory 404 / 401
+    → URL is wrong, or ucd cannot read that Artifactory
+      path. Fix the URL. Do not change Tower Name.
+
+  A different extra var is undefined
+    → playbook wants another key. Ask NIT the exact
+      extraVars names. Do not invent keys.
+
+
+DO NOT
+------
+  [ ] Upload or paste the yml file
+  [ ] Change TOWER_NAME or ucd_1369_ebs
+  [ ] Use CAT/PRD templates
+  [ ] Paste a GitHub diff / patch
+  [ ] Paste GSS-ANSIBLE-BATCH-WITH-URL-SCRIPT.txt
+================================================================================
