@@ -41,11 +41,13 @@ Do NOT set jobTemplate to GSSWeb-IIS-Deploy here.
 
 SWAP THESE THREE STRINGS BEFORE SAVE
 ------------------------------------
-  TOWER_NAME            = A00M1DNP
+  TOWER_NAME            = AWWXINNP
+                          Eric: Ansible test connection to tower AWWXINNP.
+                          Mahmoud had to replace the old Name and re-run.
                           Pipeline Syntax towerServer must match
                           Manage Jenkins → Ansible Tower → Name.
-                          If Generate Script prints 'Tower A00M1DNP',
-                          paste that exact string.
+                          If Generate Script still prints A00M1DNP and
+                          Box 1 fails, replace it with AWWXINNP.
   VALID_CREDENTIAL_ID   = ucd_1369_ebs
   INVALID_CREDENTIAL_ID = ansible-tower-invalid
                           A Jenkins credential that Tower will reject.
@@ -82,7 +84,7 @@ RUN
 PASS for this paste:
 
   Stage Connection Successful
-    Beginning Ansible Tower Run on Tower A00M1DNP
+    Beginning Ansible Tower Run on Tower AWWXINNP
     Job template foo launches (dummy playbook OK)
     No "Unable to get any results when looking up foo"
     No "Username/password invalid" on THIS stage
@@ -113,8 +115,13 @@ FAIL:
 
 NEXT (after this job is green)
 ------------------------------
-  docs/fixes/JENKINS-ANSIBLE-TOWER-DEPLOY-STEPS.txt
-  Do not reuse foo to deploy gssweb-iis.zip.
+  Eric granted UDC access to the GSS batch templates after this
+  Connection Test ran on AWWXINNP. Next job (not foo):
+
+    docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
+    jobTemplate: devops_deploy_batch_gss_dev_win
+
+  Do not reuse foo to deploy. Do not invent GSSWeb-IIS-Deploy.
 
 
 ================================================================================
@@ -126,7 +133,7 @@ pipeline {
     }
 
     environment {
-        TOWER_NAME = 'A00M1DNP'
+        TOWER_NAME = 'AWWXINNP'
         JOB_TEMPLATE = 'foo'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'

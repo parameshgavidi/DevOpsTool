@@ -2,8 +2,9 @@
 # Job Template playbook for Jenkins ansibleTower extraVars.
 #   jenkins/Jenkinsfile.ansible-tower-deploy
 #
-# Jenkins looks up an Ansible Tower Job Template named GSSWeb-IIS-Deploy
-# (not "foo") on tower A00M1DNP and passes extraVars for the GSS Web zip.
+# extraVars-only playbook. NIT's GSS names are
+# devops_deploy_batch_gss_{dev,sit,cat,prd}_win on tower AWWXINNP
+# (not dummy foo). First launch: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
 #
 # This playbook does NOT copy files into IIS and does NOT touch Windows
 # hosts. It proves Tower received the artifact extraVars. Point the

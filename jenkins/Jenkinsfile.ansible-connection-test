@@ -23,8 +23,9 @@ pipeline {
 
     environment {
         // Named Ansible Tower server in Manage Jenkins → System.
-        // If Pipeline Syntax prints 'Tower A00M1DNP', paste that exact Name.
-        TOWER_NAME = 'A00M1DNP'
+        // Eric: AWWXINNP. If Pipeline Syntax prints a different Name
+        // and Box 1 fails, replace it (Mahmoud had to).
+        TOWER_NAME = 'AWWXINNP'
         // Must match the Job Template name on that tower (PART 5). Dummy only.
         JOB_TEMPLATE = 'foo'
         // Valid Tower credential ID (FY26: ucd_{EIR}_ebs).
