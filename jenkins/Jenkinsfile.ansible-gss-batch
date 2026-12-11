@@ -28,9 +28,9 @@ pipeline {
     }
 
     environment {
-        // Copy from the GREEN GSS Ansible Connection Test.
-        // Eric: tower AWWXINNP. Mahmoud had to replace the old Name.
-        TOWER_NAME = 'AWWXINNP'
+        // Jenkins Ansible Tower Name (Pipeline Syntax dropdown),
+        // not hostname AWWXINNP (that string is not in Jenkins config).
+        TOWER_NAME = 'A00M1DNP'
         CREDENTIAL_ID = 'ucd_1369_ebs'
         TEMPLATE_DEV = 'devops_deploy_batch_gss_dev_win'
         TEMPLATE_SIT = 'devops_deploy_batch_gss_sit_win'

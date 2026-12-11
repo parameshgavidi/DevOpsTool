@@ -94,10 +94,9 @@ PLACEHOLDERS — swap before Save
   NEW_JOB_NAME         = GSS Web Deploy
   UPSTREAM_JOB         = app/1369/Build/GSS Web Build
   ARTIFACT_ZIP         = gssweb-iis.zip
-  TOWER_NAME           = AWWXINNP
-                         (Eric. Copy from the GREEN Connection Test.
-                          Do not leave A00M1DNP if that name had to
-                          be replaced.)
+  TOWER_NAME           = A00M1DNP
+                         (Jenkins Name from Pipeline Syntax.
+                          Not hostname AWWXINNP — that failed Build #5.)
   TOWER_CREDENTIAL_ID  = ucd_1369_ebs
   JOB_TEMPLATE         = devops_deploy_batch_gss_dev_win
                          (NIT / Eric. NOT foo. NOT GSSWeb-IIS-Deploy.)

@@ -13,9 +13,11 @@ the Connection Test re-test is green.
 This is the Ansible Connection Test pipeline with THREE swaps
 from the job that already went green (Mahmoud / Diane / EBS OK):
 
-  TOWER_NAME        A00M1DNP  →  AWWXINNP
-                    (Eric: connect to tower AWWXINNP.
-                     Mahmoud had to replace the Tower name and re-run.)
+  TOWER_NAME        stays the Jenkins Name (A00M1DNP)
+                    Do NOT put Eric's hostname AWWXINNP in
+                    towerServer. Build #5 failed:
+                    "Ansible Tower server AWWXINNP does not
+                    exist in Jenkins configuration"
   JOB_TEMPLATE      foo       →  devops_deploy_batch_gss_dev_win
   credential        stays ucd_1369_ebs
   extraVars         stays ''   (same as the connection test)
@@ -54,12 +56,9 @@ template. First run is DEV only. Do not paste cat/prd names.
 
 SWAP THESE STRINGS BEFORE SAVE
 ------------------------------
-  TOWER_NAME          = AWWXINNP
-                        Copy from the GREEN GSS Ansible Connection Test.
-                        If that job still says a different Name, use
-                        THAT exact string (Manage Jenkins → Ansible Tower).
-                        Eric's tower is AWWXINNP. Do not leave A00M1DNP
-                        if that was the name Mahmoud had to replace.
+  TOWER_NAME          = A00M1DNP
+                        Jenkins Ansible Tower Name (Pipeline Syntax
+                        dropdown). Not hostname AWWXINNP.
   JOB_TEMPLATE        = devops_deploy_batch_gss_dev_win
                         Exact NIT name. Case-sensitive. Underscores.
   CREDENTIAL_ID       = ucd_1369_ebs
@@ -92,7 +91,7 @@ RUN
 
 PASS:
 
-  Beginning Ansible Tower Run on Tower AWWXINNP
+  Beginning Ansible Tower Run on Tower A00M1DNP
   Looking up Job Template devops_deploy_batch_gss_dev_win
   No "Unable to get any results when looking up ..."
   No "Username/password invalid"
@@ -109,9 +108,9 @@ FAIL:
     Same credential as Connection Test. If Connection Test is
     still green, you pointed at a different tower Name.
 
-  Wrong Tower (A00M1DNP)
-    Replace TOWER_NAME with AWWXINNP (or the Name on the green
-    Connection Test). This is what Mahmoud had to do.
+  Ansible Tower server AWWXINNP does not exist in Jenkins configuration
+    You put Eric's hostname in towerServer. Use A00M1DNP
+    (the Pipeline Syntax Tower Server dropdown).
 
   JOB_TEMPLATE is foo
     Wrong file. foo stays on the Connection Test job.
@@ -142,9 +141,8 @@ pipeline {
     }
 
     environment {
-        // Copy from the GREEN GSS Ansible Connection Test.
-        // Eric: tower AWWXINNP. Mahmoud had to replace the old Name.
-        TOWER_NAME = 'AWWXINNP'
+        // Jenkins Name (Pipeline Syntax dropdown), not hostname AWWXINNP.
+        TOWER_NAME = 'A00M1DNP'
         // NIT Job Template (DEV). Not foo. Not GSSWeb-IIS-Deploy.
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         CREDENTIAL_ID = 'ucd_1369_ebs'

@@ -29,7 +29,9 @@ NIT Job Templates (Eric Honaker) — use these names in Jenkins:
 
   docs/deploy-request/NIT-GSS-BATCH-TEMPLATES.txt
   DEV paste: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
-    devops_deploy_batch_gss_dev_win  on tower AWWXINNP
+    devops_deploy_batch_gss_dev_win
+    Jenkins towerServer Name: A00M1DNP
+    (hostname Eric named is AWWXINNP — do not put that in Jenkins)
 
 GSSWeb IIS Copy Files was what we asked for. NIT sent Windows
 batch *_win templates. Do not invent GSSWeb-IIS-Deploy.

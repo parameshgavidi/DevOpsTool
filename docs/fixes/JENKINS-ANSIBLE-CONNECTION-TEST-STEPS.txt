@@ -74,10 +74,11 @@ PLACEHOLDERS — swap these to match your EIR / tower
 ---------------------------------------------------
   JENKINS_URL          = https://ebs.usps.gov
   JOB_PATH             = Sample Jobs → Ansible → Ansible Connection Test
-  TOWER_NAME_IN_JENKINS= AWWXINNP
-                         (Eric: connect to tower AWWXINNP.
-                          Sample / Pipeline Syntax may still show A00M1DNP.
-                          Mahmoud had to replace the Name and re-run.)
+  TOWER_NAME_IN_JENKINS= A00M1DNP
+                         (Jenkins Ansible Tower *Name* from Pipeline
+                          Syntax dropdown. Eric's hostname is AWWXINNP —
+                          do not put that in towerServer. Build #5:
+                          "AWWXINNP does not exist in Jenkins configuration")
   JOB_TEMPLATE_NAME    = foo
                          (exact name the sample job looks up. Case-sensitive.)
   EIR                  = 9999
@@ -450,7 +451,7 @@ That file has: New Item steps, SWAP list, START PASTE / END PASTE.
 Same two checks as the Freestyle sample. catchError on Box 2 so a
 good valid-credential run can finish SUCCESS.
 
-  towerServer:          AWWXINNP   (or the Name on the GREEN run)
+  towerServer:          A00M1DNP   (Jenkins Name, not hostname AWWXINNP)
   towerCredentialsId:   ucd_1369_ebs
   jobTemplate:          foo
   extraVars:            ''
@@ -500,8 +501,10 @@ Force Trust Cert
   lookup-foo error. Lookup-foo is not a cert problem.
 
 I changed foo and Box 1 still fails
-  Wrong Tower (A00M1DNP vs AWWXINNP). Eric's tower is AWWXINNP.
-  Mahmoud had to replace the Name and re-run.
+  Ansible Tower server AWWXINNP does not exist in Jenkins configuration
+  AWWXINNP is the hostname Eric named. Jenkins towerServer must
+  be the configured Name (A00M1DNP from Pipeline Syntax).
+  Build #5 failed on this. Swap TOWER_NAME to A00M1DNP and re-run.
   You edited Box 2 by mistake.
   Jenkins is using a Template ID override you did not notice.
   Click Configure and read the first step again.
@@ -528,7 +531,7 @@ CHECKLIST
     docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 [ ] Next: NIT templates already named — paste
     docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
-    (devops_deploy_batch_gss_dev_win on AWWXINNP)
+    (devops_deploy_batch_gss_dev_win, Jenkins Name A00M1DNP)
 
 
 ================================================================================

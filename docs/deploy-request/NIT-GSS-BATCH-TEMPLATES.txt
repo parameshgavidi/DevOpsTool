@@ -26,20 +26,21 @@ Copy those strings into ansibleTower jobTemplate.
 Do not invent GSSWeb-IIS-Deploy. Do not reuse foo.
 
 
-TOWER NAME
+TOWER NAME (two different strings)
 ----------
-Eric: "Ansible test connection to tower AWWXINNP"
+Eric talks about hostname:     AWWXINNP
+Jenkins plugin towerServer:    A00M1DNP
+  (Manage Jenkins → Ansible Tower → Name
+   = Pipeline Syntax "Tower Server" dropdown)
 
-Mahmoud first ran the GSS (1369) Ansible Connection Test, then:
-  "You were correct I checked again and replaced the Tower name
-   and ran it."
+Build #5 of GSS Ansible Connection Test failed with:
+  Ansible Tower server AWWXINNP does not exist in Jenkins configuration
 
-Jenkins Manage Jenkins → Ansible Tower → Name must be the one
-that made Connection Test Box 1 green. Use AWWXINNP unless that
-green log printed a different exact string (prefix "Tower " etc.).
+So do NOT put AWWXINNP in TOWER_NAME. Put A00M1DNP
+(or whatever the dropdown shows exactly).
 
-A00M1DNP was the sample / early Pipeline Syntax name. If
-Connection Test failed until you swapped it, do not put it back.
+AWWXINNP is still the real tower Eric required the test against.
+Jenkins just has it registered under a different Name.
 
 
 ACCESS SEQUENCE (ALREADY DONE)
