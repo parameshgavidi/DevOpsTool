@@ -24,14 +24,13 @@ Use TWO files only:
 
 WHAT YOU NEED BEFORE STEP 1
 ---------------------------
-  Build #12 failed: extraVars worked, then
-  TASK [Download payload from Artifactory] Request failed
-  because DEPLOY_FILE_URL was the Jenkins /artifact/ link.
+  Build #14: Artifactory download was OK (23370507 bytes).
+  Then pb_top.yml hosts: "{{ host_list }}" — host_list undefined.
 
-  Why + fix: docs/fixes/WHY-BUILD-12-FAILED.txt
+  Why + fix: docs/fixes/WHY-BUILD-14-FAILED.txt
 
-  The full script already has the Artifactory URL from
-  GSSWeb Build Pipeline #33. Do not paste ebs.usps.gov.
+  You need the DEV Windows hostname or Tower inventory group
+  from NIT. Put it in HOST_LIST. Do not guess.
 
 
 STEP 1 — Open Jenkins

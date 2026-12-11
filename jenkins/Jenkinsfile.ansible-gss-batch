@@ -32,6 +32,11 @@ pipeline {
             defaultValue: 'https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip',
             description: 'Artifactory URL of the payload zip. Not the Jenkins /artifact/ link (Build #12 Request failed).'
         )
+        string(
+            name: 'HOST_LIST',
+            defaultValue: 'REPLACE_WITH_DEV_HOST_LIST',
+            description: 'DEV Windows hostname or Tower inventory group. Build #14 failed: host_list undefined. Do not guess.'
+        )
     }
 
     environment {
@@ -94,6 +99,10 @@ pipeline {
                     if (u.contains('ebs.usps.gov') || u.contains('/artifact/')) {
                         error('Build #12: Jenkins artifact URL is not Artifactory. Use https://artifactory.usps.gov/... See docs/fixes/WHY-BUILD-12-FAILED.txt')
                     }
+                    def h = params.HOST_LIST?.trim()
+                    if (!h || h.contains('REPLACE_WITH_')) {
+                        error('Build #14: host_list is undefined. Set HOST_LIST to the DEV Windows hostname or Tower group from NIT. See docs/fixes/WHY-BUILD-14-FAILED.txt')
+                    }
                 }
             }
         }
@@ -103,9 +112,11 @@ pipeline {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
                 echo "Looking up Job Template ${env.JOB_TEMPLATE} with ${env.CREDENTIAL_ID}"
                 echo "deploy_file_url=${params.DEPLOY_FILE_URL}"
+                echo "host_list=${params.HOST_LIST}"
                 script {
                     def extra = """---
 deploy_file_url: '${params.DEPLOY_FILE_URL}'
+host_list: '${params.HOST_LIST}'
 """
                     echo "Tower extraVars (inline, no yml file):\n${extra}"
                     ansibleTower(

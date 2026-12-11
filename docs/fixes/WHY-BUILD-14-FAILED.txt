@@ -1,0 +1,110 @@
+================================================================================
+WHY BUILD #14 FAILED — AND DO WE CHANGE THE SCRIPT?
+File: docs/fixes/WHY-BUILD-14-FAILED.txt
+
+Job: GSS Ansible Connection Test  #14  (00:27)
+     Tower job 15804
+     https://ansible-win-dev.usps.gov/#/jobs/15804
+================================================================================
+
+
+SHORT ANSWER
+------------
+  Artifactory is FIXED. The zip downloaded.
+
+  The playbook then needs another extraVar:
+
+    host_list
+
+  Yes, the Jenkins script must change: add host_list to extraVars.
+  Do NOT invent the Windows hostname. Get the DEV host (or Tower
+  inventory group) from NIT / GSS, then paste the updated script.
+
+
+WHAT WORKED (Build #12 is done)
+-------------------------------
+  extraVars deploy_file_url is Artifactory (not ebs.usps.gov)
+
+    https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  TASK [Download payload from Artifactory]
+    OK (23370507 bytes)
+
+  That byte size matches GSSWeb Build Pipeline #33 zip.
+  Tower Name, ucd_1369_ebs, templateId=193 still good.
+
+
+WHAT FAILED
+-----------
+  After the download, pb_top.yml play:
+
+    - name: Execute on Windows hosts
+      hosts: "{{ host_list }}"     ← line ~38
+
+  ERROR:
+    The field 'hosts' has an invalid value
+    'host_list' is undefined
+
+  PLAY / job: FAILED  jobId=15804
+  Invalid Credential skipped because Box 1 failed first.
+
+
+THIS IS NOT
+-----------
+  Credentials
+  Tower Name
+  Jenkins artifact URL          that was Build #12
+  deploy_file_url undefined     that was Build #9
+  Artifactory 404               download was OK
+
+
+DO WE CHANGE THE SCRIPT?
+------------------------
+  YES. extraVars must include host_list.
+
+  Updated paste:
+
+    docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+
+  extraVars it will send:
+
+    ---
+    deploy_file_url: '<artifactory zip>'
+    host_list: '<DEV Windows host or group from NIT>'
+
+  Before Save, replace ONLY:
+
+    HOST_LIST = 'REPLACE_WITH_DEV_HOST_LIST'
+
+  with the real DEV target NIT gave you (hostname or Tower
+  inventory group). One name, in quotes.
+
+  Do not put CAT/PRD hosts. Do not guess.
+
+
+WHERE TO GET HOST_LIST
+----------------------
+  1. Ask NIT (Eric): "What is host_list for
+     devops_deploy_batch_gss_dev_win?"
+  2. Or open Tower job 15804 / the Job Template survey /
+     inventory on https://ansible-win-dev.usps.gov
+  3. GSS already-approved DEV Windows IIS/batch server name
+
+  Until that string is known, Guard will stop on purpose.
+  That is safer than pointing the play at a guessed host.
+
+
+IF THE NEXT RUN FAILS ON ANOTHER UNDEFINED VAR
+----------------------------------------------
+  Same pattern as #9 (deploy_file_url) and #14 (host_list).
+  Add the key NIT names. Do not invent IIS extraVars.
+
+
+DO NOT
+------
+  [ ] Change Tower AWXWINNP or ucd_1369_ebs
+  [ ] Put ebs.usps.gov in deploy_file_url
+  [ ] Invent a hostname for host_list
+  [ ] Use CAT/PRD hosts
+  [ ] Upload a yml file
+================================================================================
