@@ -9,10 +9,14 @@ THIS is the connect script. Paste the pipeline { } block into:
   Definition: Pipeline script
 
 How to use:
-  1. Pipeline Syntax → ansibleTower → Tower Server dropdown
-     Copy that Name into TOWER_NAME (line below).
-     Do not leave COPY_FROM_PIPELINE_SYNTAX.
-     Do not type AWWXINNP. Do not type A00M1DNP.
+  1. Pipeline Syntax → ansibleTower → Tower Server.
+     On this Jenkins the list is:
+       Tower AWXMIDNP
+       Tower AWXMID
+       Tower AWXWINNP     ← use this (Eric non-prod Windows)
+       Tower AWXWIN
+     Put the exact string, including "Tower ":
+       TOWER_NAME = 'Tower AWXWINNP'
   2. Keep JOB_TEMPLATE = devops_deploy_batch_gss_dev_win
   3. Keep VALID_CREDENTIAL_ID = ucd_1369_ebs
   4. Save → Build Now
@@ -27,7 +31,7 @@ pipeline {
     }
 
     environment {
-        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
+        TOWER_NAME = 'Tower AWXWINNP'
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
@@ -42,7 +46,7 @@ pipeline {
             steps {
                 script {
                     def n = env.TOWER_NAME?.trim()
-                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', 'AWXWINNP', '']
                     if (!n || n in bad) {
                         error('NOT a credentials error. Jenkins has no Ansible Tower Name matching TOWER_NAME (Build #5 AWWXINNP, Build #7 A00M1DNP). Open Pipeline Syntax → ansibleTower → Tower Server dropdown, copy that exact Name into TOWER_NAME, Save, Build Now. Do not type Eric hostname AWWXINNP.')
                     }

@@ -30,7 +30,7 @@ pipeline {
     environment {
         // Copy from a GREEN Connection Test / Pipeline Syntax dropdown.
         // Do not use AWWXINNP or A00M1DNP — both failed on this Jenkins.
-        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
+        TOWER_NAME = 'Tower AWXWINNP'
         CREDENTIAL_ID = 'ucd_1369_ebs'
         TEMPLATE_DEV = 'devops_deploy_batch_gss_dev_win'
         TEMPLATE_SIT = 'devops_deploy_batch_gss_sit_win'
@@ -72,7 +72,7 @@ pipeline {
             steps {
                 script {
                     def n = env.TOWER_NAME?.trim()
-                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', 'AWXWINNP', '']
                     if (!n || n in bad) {
                         error('NOT a credentials error. Copy TOWER_NAME from Pipeline Syntax → ansibleTower → Tower Server dropdown. Build #5 AWWXINNP and Build #7 A00M1DNP do not exist in this Jenkins.')
                     }

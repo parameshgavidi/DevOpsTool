@@ -143,7 +143,7 @@ pipeline {
 
     environment {
         // Jenkins Name (Pipeline Syntax dropdown), not hostname AWWXINNP.
-        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
+        TOWER_NAME = 'Tower AWXWINNP'
         // NIT Job Template (DEV). Not foo. Not GSSWeb-IIS-Deploy.
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         CREDENTIAL_ID = 'ucd_1369_ebs'
@@ -158,7 +158,7 @@ pipeline {
             steps {
                 script {
                     def n = env.TOWER_NAME?.trim()
-                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', 'AWXWINNP', '']
                     if (!n || n in bad) {
                         error('NOT a credentials error. Copy TOWER_NAME from Pipeline Syntax → ansibleTower → Tower Server dropdown. Build #5 AWWXINNP and Build #7 A00M1DNP do not exist in this Jenkins.')
                     }

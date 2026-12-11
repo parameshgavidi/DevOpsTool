@@ -20,7 +20,7 @@ pipeline {
     environment {
         // Pipeline Syntax → ansibleTower → Tower Server dropdown.
         // Build #5 AWWXINNP and Build #7 A00M1DNP are NOT in this Jenkins.
-        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
+        TOWER_NAME = 'Tower AWXWINNP'
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
@@ -35,7 +35,7 @@ pipeline {
             steps {
                 script {
                     def n = env.TOWER_NAME?.trim()
-                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', 'AWXWINNP', '']
                     if (!n || n in bad) {
                         error('NOT a credentials error. Jenkins has no Ansible Tower Name matching TOWER_NAME (Build #5 AWWXINNP, Build #7 A00M1DNP). Open Pipeline Syntax → ansibleTower → Tower Server dropdown, copy that exact Name into TOWER_NAME, Save, Build Now.')
                     }
