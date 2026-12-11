@@ -40,4 +40,8 @@ The official request sample is also Windows batch
 as GSS unless NIT says they are yours.
 CAT/PRD still need a Change Request.
 No passwords in these files.
+
+Collect-from-team list (what to ask NIT/GSS to deploy):
+
+  docs/fixes/COLLECT-FROM-TEAM-TO-DEPLOY.txt
 ================================================================================
