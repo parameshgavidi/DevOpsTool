@@ -2,6 +2,14 @@
 GSS BATCH TEMPLATE — NEW PIPELINE JOB (PASTE THIS)
 File: docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt
 
+First: RE-TEST Connection Test with Eric's given templates
+(two boxes, DEV template, not foo):
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+
+This file is the same Box 1 call without Box 2. Use it after
+the Connection Test re-test is green.
+
 This is the Ansible Connection Test pipeline with THREE swaps
 from the job that already went green (Mahmoud / Diane / EBS OK):
 
@@ -68,7 +76,7 @@ CREATE THE NEW JOB
 3. New Item.
 4. Name:  GSS Batch Deploy DEV
 5. Type:  Pipeline.  Copy from: leave BLANK.
-   Do not copy GSS Ansible Connection Test (that job stays foo).
+   Do not copy the official sample (that sample still uses foo).
 6. OK.
 7. Pipeline → Definition: Pipeline script.
 8. Paste START PASTE through END PASTE.

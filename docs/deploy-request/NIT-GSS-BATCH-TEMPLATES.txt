@@ -53,10 +53,15 @@ ACCESS SEQUENCE (ALREADY DONE)
 5. Eric: "Great, I have now granted that user access to those
    templates."
 
-Next step is not another Connection Test.
-Next step is a NEW job that looks up
-devops_deploy_batch_gss_dev_win with the same ansibleTower()
-call (docs/fixes/JENKINS-ANSIBLE-GSS-BATCH-PASTE.txt).
+Next step is to RE-TEST the Ansible Connection Test using
+these given names (not foo):
+
+  docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+  Box 1 looks up devops_deploy_batch_gss_dev_win
+  Box 2 is still the invalid-password check
+
+Mahmoud already ran the first test. You run it again now that
+Eric granted access and the template names are known.
 
 
 WHAT THESE TEMPLATES ARE

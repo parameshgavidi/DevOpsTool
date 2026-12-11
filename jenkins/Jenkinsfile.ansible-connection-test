@@ -1,20 +1,15 @@
-// Optional Pipeline copy of EBS sample job:
-//   sample/Ansible/Ansible Connection Test
+// EBS job: Applications / 1369 - GSS / GSS Ansible Connection Test
+// Full name: app/1369/GSS Ansible Connection Test
 //
-// Freestyle sample on ebs.usps.gov has two Ansible Tower build steps.
-// The second step (invalid credential) always marks that job FAILURE.
-// This Pipeline keeps the two checks, but catchError on the negative
-// test so a good valid-credential run can finish SUCCESS.
+// RE-TEST: same two boxes as the sample Connection Test, pointed at
+// Eric's given DEV template (not dummy foo).
 //
-// PASTE FILE (create a NEW job from this):
-//   docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
+// WHO: Eric created the templates and required a test on AWWXINNP.
+// Mahmoud already ran the first test (then replaced the Tower name).
+// You run this again now with devops_deploy_batch_gss_dev_win.
 //
-// Or Pipeline script from SCM:
-//   Script Path: jenkins/Jenkinsfile.ansible-connection-test
-//
+// PASTE: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 // STEPS: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt
-//
-// Do NOT use this job to deploy IIS. Dummy template foo only.
 
 pipeline {
     agent {
@@ -22,15 +17,9 @@ pipeline {
     }
 
     environment {
-        // Named Ansible Tower server in Manage Jenkins → System.
-        // Eric: AWWXINNP. If Pipeline Syntax prints a different Name
-        // and Box 1 fails, replace it (Mahmoud had to).
         TOWER_NAME = 'AWWXINNP'
-        // Must match the Job Template name on that tower (PART 5). Dummy only.
-        JOB_TEMPLATE = 'foo'
-        // Valid Tower credential ID (FY26: ucd_{EIR}_ebs).
+        JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
-        // Deliberately wrong credential ID for the negative test. Swap.
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
     }
 
@@ -39,11 +28,24 @@ pipeline {
     }
 
     stages {
+        stage('Guard not CAT/PRD template') {
+            steps {
+                script {
+                    def t = env.JOB_TEMPLATE ?: ''
+                    if (t.contains('_cat_') || t.contains('_prd_')) {
+                        error('Connection test is DEV (then SIT). Do not look up CAT/PRD templates here.')
+                    }
+                    if (t == 'foo') {
+                        error('Re-test uses Eric given templates, not dummy foo. Set JOB_TEMPLATE=devops_deploy_batch_gss_dev_win.')
+                    }
+                }
+            }
+        }
+
         stage('Connection Successful') {
             steps {
                 echo "Beginning Ansible Tower Run on Tower ${env.TOWER_NAME}"
-                echo "Looking up Job Template ${env.JOB_TEMPLATE} with valid credentials"
-                // Requires the Ansible Tower plugin (ansibleTower step).
+                echo "RE-TEST: looking up given template ${env.JOB_TEMPLATE} with valid credentials"
                 ansibleTower(
                     towerServer: env.TOWER_NAME,
                     towerCredentialsId: env.VALID_CREDENTIAL_ID,
@@ -79,10 +81,10 @@ pipeline {
 
     post {
         success {
-            echo "Valid credential launched template ${env.JOB_TEMPLATE}. Invalid credential was rejected."
+            echo "Valid credential launched given template ${env.JOB_TEMPLATE}. Invalid credential was rejected."
         }
         failure {
-            echo "Valid-credential step failed. See PART 8 / PART 12 in docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt"
+            echo "Valid-credential step failed. See docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-STEPS.txt"
         }
     }
 }

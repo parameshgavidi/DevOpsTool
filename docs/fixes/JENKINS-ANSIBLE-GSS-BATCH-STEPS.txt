@@ -223,7 +223,9 @@ Queued forever
   swap agent { label 'ansible' } to any / deploy.
 
 I pasted this into the Connection Test job
-  Wrong. Connection Test stays foo. This is a NEW job.
+  Wrong. Re-test Connection Test first with the given DEV
+  template (docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt).
+  This batch paste is Box 1 only, after that re-test is green.
 
 I used Jenkinsfile.ansible-tower-deploy
   That file still talks about GSSWeb-IIS-Deploy + zip extraVars.
