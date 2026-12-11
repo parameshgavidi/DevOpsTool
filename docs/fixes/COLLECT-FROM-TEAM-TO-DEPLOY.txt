@@ -1,0 +1,134 @@
+================================================================================
+COLLECT FROM THE TEAM — GSS ANSIBLE / EBS DEPLOY
+File: docs/fixes/COLLECT-FROM-TEAM-TO-DEPLOY.txt
+
+EIR 1369 GSS. DEV first. No CAT/PRD without a Change Request.
+No passwords in this list. Do not invent hostnames or URLs.
+================================================================================
+
+
+ALREADY HAVE (do not ask again)
+-------------------------------
+  Jenkins Tower Name     Tower AWXWINNP
+  Credential ID          ucd_1369_ebs
+  DEV Job Template       devops_deploy_batch_gss_dev_win
+                         (templateId=193)
+  Artifactory zip URL    (GSSWeb Build Pipeline #33 upload)
+
+    https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  Jenkins zip (do NOT send to Tower):
+
+    https://ebs.usps.gov/job/app/job/1369/job/Build/job/GSSWeb%20Build%20Pipeline/33/artifact/bin/gssweb_1.0.zip
+
+  Proven by builds: #9 connect, #12 wrong URL, #14 zip downloaded.
+
+
+NEED NOW — to finish DEV Tower launch (Build #14 blocker)
+---------------------------------------------------------
+Ask NIT (Eric Honaker) / GSS deploy owners:
+
+  1. HOST_LIST
+     Exact DEV Windows hostname OR Tower inventory group
+     for template devops_deploy_batch_gss_dev_win.
+     Used as:  hosts: "{{ host_list }}"
+     DEV only. Not AWWXINNP (that is the Tower server).
+     Not CAT/PRD.
+
+     Write it here:  ________________________________
+
+  2. Any other extraVars keys that template requires
+     besides deploy_file_url and host_list.
+     (Next run may name another undefined variable.
+      Ask NIT for the extraVars list now if they have it.)
+
+     Write keys here:  ________________________________
+
+
+NEED NEXT — if NIT says the batch template wants more
+-----------------------------------------------------
+  3. deploy_env
+     DEV instance / host group name in Tower
+     (Mahmoud sample was jpetstore "dev-0001" — that is
+     NOT GSS. Ask for 1369 DEV.)
+
+     ________________________________
+
+  4. service_zone
+     Network zone for those hosts (sample was SZ00001).
+     Ask for GSS 1369 DEV.
+
+     ________________________________
+
+  5. Confirm payload
+     Is gssweb-1.0-SNAPSHOT.zip the file this *batch*
+     template should download, or does GSS Database /
+     Windows-batch need a different Artifactory file?
+
+     ________________________________
+
+
+NEED FOR THE OFFICIAL EBS DEPLOY REQUEST JSON
+(later — Mahmoud's windows-batch shape, not extraVars)
+------------------------------------------------------
+Ask NIT + JFrog/Jenkins owners. Shape:
+  docs/deploy-request/deploy-request-dev.json
+
+  6.  rb_name                 (starter guess 1369-gssweb — confirm)
+  7.  rb_version              (Artifactory Release Bundle version)
+  8.  rb_manifest_location    (gov/usps/eir1369/deploy_manifest/...)
+  9.  deployment_components   exact list and order for GSS
+      (do not copy jpetstore stop_server / deploy_cmp1
+       unless NIT says those names are yours)
+ 10.  manifest_name           per component
+ 11.  to_addr                 GSS team notify email
+ 12.  Confirm IIS Copy Files vs this *_win batch family
+      (we asked IIS; Eric sent batch templates)
+
+
+NEED BEFORE CAT / PRD
+---------------------
+ 13. Change Request number (approved)
+ 14. CAT template only after CR:
+       devops_deploy_batch_gss_cat_win
+ 15. PRD template only after CR:
+       devops_deploy_batch_gss_prd_win
+ 16. SIT after DEV is green:
+       devops_deploy_batch_gss_sit_win
+       (SIT host_list — separate from DEV)
+
+
+WHO TO ASK
+----------
+  HOST_LIST / extraVars / templates
+    NIT Infrastructure Design — Eric Honaker
+    Daily Working Session if needed
+
+  Artifactory zip / rb_name / rb_version
+    GSS Jenkins / JFrog owners
+    GSSWeb Build Pipeline console (jf rt upload)
+
+  to_addr / who may click Build Now
+    GSS team (Mahmoud / Diane / you)
+
+  CAT/PRD CR
+    GSS change process — not this Jenkins job
+
+
+WHAT YOU DO AFTER ITEM 1 IS FILLED
+----------------------------------
+  1. Open docs/fixes/GSS-ANSIBLE-BATCH-FULL-SCRIPT.txt
+  2. Set HOST_LIST = 'the DEV name from NIT'
+  3. Leave DEPLOY_FILE_URL and Tower AWXWINNP / ucd_1369_ebs
+  4. Paste into GSS Ansible Connection Test
+  5. Save → Build Now (DEV only)
+
+
+DO NOT COLLECT / DO NOT SEND
+----------------------------
+  [ ] Tower / ucd_1369_ebs passwords (already in Jenkins)
+  [ ] CAT/PRD host_list before a CR
+  [ ] AWWXINNP as host_list
+  [ ] ebs.usps.gov /artifact/ as deploy_file_url
+  [ ] A yml file upload
+================================================================================
