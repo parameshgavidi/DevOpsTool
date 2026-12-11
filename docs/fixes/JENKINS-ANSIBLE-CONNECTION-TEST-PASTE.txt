@@ -2,7 +2,11 @@
 ANSIBLE CONNECTION TEST — NEW PIPELINE JOB (PASTE THIS)
 File: docs/fixes/JENKINS-ANSIBLE-CONNECTION-TEST-PASTE.txt
 
-CONNECT SCRIPT ONLY (no long instructions) is this file:
+FULL SCRIPT to paste (Tower AWXWINNP + DEV template):
+
+  docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-FULL-SCRIPT.txt
+
+CONNECT SCRIPT ONLY (same pipeline):
 
   docs/fixes/GSS-ANSIBLE-CONNECTION-TEST-SCRIPT.txt
 
@@ -42,8 +46,9 @@ Two stages (same as before):
      catchError so a good Box 1 can finish SUCCESS
 
   agent { label 'ansible' }
-  towerServer: COPY FROM PIPELINE SYNTAX DROPDOWN
-               (not AWWXINNP, not a guess at A00M1DNP)
+  towerServer: 'Tower AWXWINNP'
+               (Pipeline Syntax dropdown. Include the word Tower
+                and the space. Not AWWXINNP, not A00M1DNP.)
   towerCredentialsId: ucd_1369_ebs
   jobTemplate: devops_deploy_batch_gss_dev_win
   extraVars: ''
@@ -99,10 +104,10 @@ Copy that string.
 
 SWAP THESE STRINGS BEFORE SAVE
 ------------------------------------
-  TOWER_NAME            = (from step 7 above — the dropdown)
-                          Leave COPY_FROM_PIPELINE_SYNTAX and
-                          the job will stop with this same
-                          explanation instead of the plugin error.
+  TOWER_NAME            = Tower AWXWINNP
+                          Exact dropdown text, including "Tower ".
+                          Not AWWXINNP, not A00M1DNP, not AWXWINNP
+                          without the prefix.
   JOB_TEMPLATE          = devops_deploy_batch_gss_dev_win
                           Eric's given DEV template. NOT foo.
                           After DEV Box 1 is green, swap to
@@ -200,7 +205,7 @@ pipeline {
     }
 
     environment {
-        TOWER_NAME = 'COPY_FROM_PIPELINE_SYNTAX'
+        TOWER_NAME = 'Tower AWXWINNP'
         JOB_TEMPLATE = 'devops_deploy_batch_gss_dev_win'
         VALID_CREDENTIAL_ID = 'ucd_1369_ebs'
         INVALID_CREDENTIAL_ID = 'ansible-tower-invalid'
@@ -215,7 +220,7 @@ pipeline {
             steps {
                 script {
                     def n = env.TOWER_NAME?.trim()
-                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', '']
+                    def bad = ['AWWXINNP', 'A00M1DNP', 'COPY_FROM_PIPELINE_SYNTAX', 'AWXWINNP', '']
                     if (!n || n in bad) {
                         error('NOT a credentials error. Jenkins has no Ansible Tower Name matching TOWER_NAME (Build #5 AWWXINNP, Build #7 A00M1DNP). Open Pipeline Syntax → ansibleTower → Tower Server dropdown, copy that exact Name into TOWER_NAME, Save, Build Now. Do not type Eric hostname AWWXINNP.')
                     }
