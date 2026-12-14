@@ -1,0 +1,145 @@
+================================================================================
+NIT — PAYLOAD manifest.json (INSIDE THE ZIP)
+Source: NIT Infrastructure Platform page "Manifest.json"
+        (screenshots Paramesh shared 2026-12-14)
+
+This is NOT FY26 deploy_manifest.json (Artifactory recipe).
+This is NOT deploy-request-sit.json (EBS ticket).
+
+This file lives AT THE ROOT OF THE PAYLOAD ZIP that CLASSIC6
+uploads (next to folders files/ and scripts/). Default name:
+
+  manifest.json
+
+Ansible extraVar manifest_name can point at another name.
+One zip = one manifest.
+================================================================================
+
+
+WHAT NIT SAID
+-------------
+Each deployment payload file must have a json description of its
+contents in the root of the structure. By default this file should
+be named manifest.json. If you need multiple manifests, or wish to
+use another name, the manifest_name extraVar can be used to set it
+for the Ansible template. Each deployment can only have a single
+manifest.
+
+Up to six sections (omit any you do not need):
+
+  stop_services
+  pre_deployment_scripts
+  files
+  delete_files
+  services
+  post_deployment_scripts     (intro list also said post_deploy_scripts)
+
+Each section has subsections by deployment environment.
+Work for ALL envs goes under "default".
+deploy_env extraVar must MATCH the subsection name (dev, sit, cat,
+prod, ...) or that subsection is ignored.
+
+Windows paths use backslash. In JSON escape as \\ .
+Validate with JSONLint.
+
+
+ZIP SHAPE (NIT example: MyExampleBatch)
+---------------------------------------
+  manifest.json
+  files\
+  scripts\
+
+
+SECTIONS
+--------
+stop_services
+  Services to STOP before deploy. Omit if none.
+
+  "stop_services": {
+    "default": ["ServiceName1", "ServiceName2"]
+  }
+
+pre_deployment_scripts
+  Scripts to run BEFORE file copy. PowerShell (.ps1) or batch (.bat).
+  Paths relative to the scripts folder in the zip.
+
+  "pre_deployment_scripts": {
+    "default": [ "script1.ps1" ],
+    "dev": ["devscript.bat"],
+    "prod": [ "updateProdConfig.ps1",
+              "updateLogSettings.bat" ]
+  }
+
+delete_files
+  Absolute paths to delete. Wildcards allowed.
+  Warning: can be a file or a whole directory. Wildcards can
+  delete a large set of files. Be certain.
+
+  "delete_files": {
+    "default": [ "C:\\batchfiles\\file1.ext",
+                 "C:\\batchfiles\\lib\\file2.dll" ],
+    "dev": [ "C:\\batchfiles\\logs\\debuglog.txt"]
+  }
+
+files
+  Copy from the zip "files" subfolder (source = relative) to an
+  absolute destination on the Windows host. Missing dest folders
+  are created.
+
+  "files": {
+    "default": {
+      "example.dll": "C:\\path\\to\\destination",
+      "relative\\path\\to\\directory": "C:\\path\\to\\parent\\directory"
+    },
+    "dev": {
+      "devconfig\\conf.ini": "C:\\path\\to\\batch\\configuration"
+    },
+    "prod": {
+      "prodconfig\\conf.ini": "C:\\path\\to\\batch\\configuration"
+    }
+  }
+
+  example.dll → copy from files\ root of the zip.
+  A directory source → copy that folder and contents; dest is the
+  PARENT of the source folder on the target.
+
+services
+  Services to RESTART after deploy. Omit if none.
+
+  "services": {
+    "default": ["ServiceName1", "ServiceName2"]
+  }
+
+post_deployment_scripts
+  Scripts AFTER file copy. .ps1 or .bat.
+
+  "post_deployment_scripts": {
+    "default": [ "script1.ps1" ],
+    "dev": ["devscript.bat"],
+    "prod": [ "updateProdConfig.ps1",
+              "updateLogSettings.bat" ]
+  }
+
+
+EXAMPLE JSON (NIT MyExampleBatch — NOT GSS)
+-------------------------------------------
+  docs/deploy-request/payload-manifest.example.json
+
+  Uses Tomcat11, D:\MyExampleBatch, sit/dev/cat/prod.
+  Do not copy those names into GSS. Fill GSS SIT paths from NIT.
+
+
+HOW THIS TIES TO OUR TWO OTHER FILES
+------------------------------------
+  deploy_manifest.json.template     FY26 recipe in Artifactory
+  deploy-request-sit.json.template  EBS ticket (rb_manifest_location)
+  payload manifest.json             INSIDE the zip; extraVars
+                                    manifest_name + deploy_env
+
+Mahmoud sample manifest_name (stop_server.json) is THIS kind of
+file, not the Artifactory recipe.
+
+GSS SIT: ask NIT for real service names, dest paths, and whether
+deploy_env is "sit". CAT/PRD still need a Change Request.
+No passwords in these files.
+================================================================================

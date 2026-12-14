@@ -37,6 +37,11 @@ Open in this order:
        deploy-request-cat.json
        deploy-request-prd.json
          Same keys. CAT/PRD need a Change Request.
+       NIT-PAYLOAD-MANIFEST.json.txt
+       payload-manifest.example.json
+         NIT zip-root manifest.json (stop_services, files, …).
+         NOT the FY26 Artifactory recipe. ExtraVar: manifest_name.
+
        deploy_manifest.json
          Upload-ready recipe. SIT first. Official filename.
          Maps still list sit/dev/cat/prd. Fill SIT host/DB
