@@ -68,11 +68,14 @@ NEED NEXT — if NIT says the batch template wants more
      ________________________________
 
 
-NEED FOR THE OFFICIAL EBS DEPLOY REQUEST JSON
-(later — Mahmoud's windows-batch shape, not extraVars)
-------------------------------------------------------
-Ask NIT + JFrog/Jenkins owners. Shape:
-  docs/deploy-request/deploy-request-dev.json
+NEED FOR THE OFFICIAL MANIFEST + REQUEST
+(later — FY26 recipe + Mahmoud ticket; not extraVars)
+-----------------------------------------------------
+How-to: docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
+Recipe shape: docs/deploy-request/deploy-manifest-gss-official-shape.json
+Ticket shape: docs/deploy-request/deploy-request-dev.json
+
+Ask NIT + JFrog/Jenkins owners:
 
   6.  rb_name                 (starter guess 1369-gssweb — confirm)
   7.  rb_version              (Artifactory Release Bundle version)
@@ -80,20 +83,28 @@ Ask NIT + JFrog/Jenkins owners. Shape:
   9.  deployment_components   exact list and order for GSS
       (do not copy jpetstore stop_server / deploy_cmp1
        unless NIT says those names are yours)
- 10.  manifest_name           per component
+ 10.  manifest_name           per component (request)
  11.  to_addr                 GSS team notify email
  12.  Confirm IIS Copy Files vs this *_win batch family
       (we asked IIS; Eric sent batch templates)
+ 13.  Map key name in deploy_manifest.json for
+      devops_deploy_batch_gss_dev_win
+      (starter guess: batch_windows_template_map — confirm)
+ 14.  database_server_map DEV host for GSS
+      (same kind of value as HOST_LIST — do not copy
+       sample "dev_host" / ditsa)
+ 15.  deployment_type for the GSSWeb zip
+      (not app_websphere / app_tomcat / batch_unix)
 
 
 NEED BEFORE CAT / PRD
 ---------------------
- 13. Change Request number (approved)
- 14. CAT template only after CR:
+ 16. Change Request number (approved)
+ 17. CAT template only after CR:
        devops_deploy_batch_gss_cat_win
- 15. PRD template only after CR:
+ 18. PRD template only after CR:
        devops_deploy_batch_gss_prd_win
- 16. SIT after DEV is green:
+ 19. SIT after DEV is green:
        devops_deploy_batch_gss_sit_win
        (SIT host_list — separate from DEV)
 

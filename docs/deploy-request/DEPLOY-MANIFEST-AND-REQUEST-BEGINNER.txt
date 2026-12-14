@@ -66,8 +66,15 @@ Three things that email is NOT:
   3. Not permission to CAT. Their sample used "target_env": "cat".
      CAT/PRD still need a Change Request.
 
-Starter manifest (still draft — NIT has not sent deploy_manifest.json
-field names the way they sent this request):
+Starter manifest (FY26 sample keys from the deploy_manifest.json
+screenshot — eir_number, application_version, database_*_map,
+*_template_map, deployment_components):
+
+  docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
+  docs/deploy-request/deploy-manifest-gss-official-shape.json
+
+Older IIS-field draft (not the FY26 sample shape — do not upload
+this as the Release Bundle recipe):
 
   docs/deploy-request/deploy-manifest-gssweb.json
 
@@ -145,13 +152,17 @@ Step by step, first time.
 
 A. Manifest (do this once, then only when components change)
 
-  1. Copy docs/deploy-request/deploy-manifest-gssweb.json
-  2. Fill application, artifact name, IIS site / pool / path.
-  3. Ask DevSecOps: "Is this the official field list?"
-     They sent the REQUEST. Still ask for the MANIFEST JSON
-     that lives at rb_manifest_location (and the small files
-     named in manifest_name: stop_server.json etc. in their
-     sample — GSS will have different names).
+  Full numbered steps:
+    docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
+
+  1. Copy docs/deploy-request/deploy-manifest-gss-official-shape.json
+     (FY26 keys from the sample. Not the older IIS draft.)
+  2. Fill eir_number 1369, application_version, artifact_path,
+     and Eric's *_win templates in the Windows-batch map.
+  3. Ask NIT: official map key for devops_deploy_batch_gss_dev_win
+     (batch_windows_template_map is a guess), GSS component list,
+     and database_server_map DEV host (same kind of value as
+     HOST_LIST). GSS will not use stop_server.json / jpetstore.
   4. Add the file to the Build job so it uploads with the zip
      (sibling GSS * Build / Artifactory jobs already upload;
       GSS Web Build currently archives
@@ -268,15 +279,17 @@ You already have some of this from:
 WHAT YOU DO THIS WEEK VS LATER
 ------------------------------
 This week (beginner, DEV):
+  [ ] Read docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
   [ ] Read this file
   [ ] Read docs/deploy-request/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
+  [ ] Copy deploy-manifest-gss-official-shape.json (FY26 keys)
   [ ] Copy deploy-request-dev.json (official keys already in it)
   [ ] Fill eir_number 1369 + target_env dev
-  [ ] Ask NIT: GSS IIS deployment_components, deploy_env, service_zone
-  [ ] Ask NIT: official deploy_manifest.json field names
-              (and the per-step manifest_name files)
+  [ ] Ask NIT: GSS deployment_components, deploy_env, service_zone
+  [ ] Ask NIT: map key for devops_deploy_batch_gss_dev_win
+              and database_server_map DEV host
   [ ] Ask Jenkins: where does the EBS Deploy job read DEPLOY_REQUEST?
-  [ ] Keep using dry_run until NIT IIS template exists
+  [ ] Keep using Connection Test extraVars until HOST_LIST is filled
 
 Do not:
   [ ] Hand-type JSON into Tower Job Template foo
@@ -323,9 +336,15 @@ RELATED FILES
   docs/deploy-request/deploy-request-official-windows-batch.json
       The email you got, cleaned, explained
 
+  docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
+  docs/deploy-request/deploy-manifest-gss-official-shape.json
+      Create recipe from FY26 sample; how the pipeline uses it
+
   docs/deploy-request/deploy-manifest-gssweb.json
+      Older IIS-field draft (not FY26 sample keys)
+
   docs/deploy-request/deploy-request-dev.json
-      Starter JSON for this notepad (request uses official keys)
+      Starter request JSON (official keys)
 
   docs/fixes/JENKINS-EBS-BUILD-PIPELINE-STEPS.txt
       Makes the zip (not the FY26 manifest upload)
