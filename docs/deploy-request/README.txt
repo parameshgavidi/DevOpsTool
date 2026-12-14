@@ -14,6 +14,11 @@ Open in this order:
        How the EBS pipeline uses both to launch Ansible.
        How this differs from GSS Ansible Connection Test extraVars.
 
+     HOW-TO-UPLOAD-MANIFEST-TO-ARTIFACTORY.txt
+       Push deploy_manifest.json with the same jf rt upload
+       as the GSSWeb zip (Build #33). Do not upload the SIT
+       request JSON.
+
   2. DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
        Who / where / how. Kitchen picture. Q4 field table.
 

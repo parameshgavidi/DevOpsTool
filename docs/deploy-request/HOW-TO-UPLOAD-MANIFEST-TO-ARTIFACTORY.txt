@@ -1,0 +1,129 @@
+================================================================================
+HOW TO PUSH deploy_manifest.json TO ARTIFACTORY
+File: docs/deploy-request/HOW-TO-UPLOAD-MANIFEST-TO-ARTIFACTORY.txt
+
+EIR 1369 GSS. SIT first. Same upload as GSSWeb Build Pipeline #33 zip.
+No passwords. Do not upload deploy-request-sit.json (that is the ticket).
+================================================================================
+
+
+WHERE IT MUST LAND
+------------------
+  Repo:   eir-1369-snapshot
+  Path:   gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+
+  URL the EBS Deploy job will download:
+
+    https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+
+  That matches rb_manifest_location in deploy-request-sit.json.
+
+  Local file in Git (copy this, then upload):
+
+    docs/deploy-request/deploy_manifest.json
+
+
+DO NOT UPLOAD
+-------------
+  [ ] deploy-request-sit.json     (ticket → EBS Deploy job, not Artifactory)
+  [ ] deploy-manifest-gssweb.json (old IIS draft)
+  [ ] ebs.usps.gov /artifact/ as the official home
+  [ ] passwords in the JSON
+
+
+WAY 1 — ADD ONE LINE TO GSSWEB BUILD (same as the zip)
+------------------------------------------------------
+The zip already used (CLASSIC6, Build #33):
+
+  jf rt upload bin\gssweb_1.0.zip
+    eir-1369-snapshot/gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+The manifest uses the SAME jf login. Add a second upload.
+
+1. Open GSSWeb Build Pipeline → Configure → Pipeline.
+2. Find the zip line:
+
+     jf rt upload "%ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
+
+3. BEFORE that bat block, add a Groovy writeFile so the JSON
+   exists on the Jenkins agent (this job checks out gss-web-1,
+   not DevOpsTool). Paste from:
+
+     docs/deploy-request/JENKINS-UPLOAD-DEPLOY-MANIFEST-SNIPPET.txt
+
+4. AFTER the zip upload line, add:
+
+     jf rt upload "deploy_manifest.json" "%ARTIFACTORY_REPO%/gov/usps/eir1369/deploy_manifest/%RELEASE%-SNAPSHOT/deploy_manifest-%RELEASE%-SNAPSHOT.json"
+
+5. Leave jf rt ping and jf rt build-publish as they are.
+   RELEASE stays 1.0  →  1.0-SNAPSHOT in the path.
+   ARTIFACTORY_REPO stays eir-1369-snapshot.
+   Same ARTIFACTORY_CREDENTIAL as #33.
+
+6. Save. Build with Parameters. RELEASE = 1.0.
+
+7. Console must show a second "success=1" for the json
+   (same style as ZIP_OK / Upload to Artifactory).
+
+8. On the VDI, open the URL above. You should see the JSON.
+   404 = wrong path. 401/403 = credential cannot write
+   eir-1369-snapshot (same account as the zip should work).
+
+
+WAY 2 — ONE-TIME FROM THE ARTIFACTORY UI (VDI)
+----------------------------------------------
+Use this if you do not want to change Jenkins today.
+
+1. Copy docs/deploy-request/deploy_manifest.json to the VDI
+   (no secrets in that file).
+
+2. Browser: https://artifactory.usps.gov
+   Log in with the Artifactory account Jenkins already uses
+   (classic job shows deploy1369 / 1369 - Artifactory).
+
+3. Open repository: eir-1369-snapshot
+
+4. Deploy / Upload (not the zip folder — new folder):
+     Target path:
+       gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+     File:
+       deploy_manifest.json
+
+5. Deploy. Then open the URL in WHERE IT MUST LAND.
+   Confirm the JSON, not an HTML login page.
+
+
+WAY 3 — ONE-TIME jf ON THE JENKINS AGENT
+----------------------------------------
+Same commands CLASSIC6 already ran. Put deploy_manifest.json
+in the workspace first, then:
+
+  jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+  jf rt ping --server-id=artifactory
+  jf rt upload deploy_manifest.json eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+
+Do not type the password into Git or into chat.
+Use the same Jenkins credential binding as the zip (ART_USER / ART_PASS).
+
+
+AFTER IT IS THERE
+-----------------
+  rb_manifest_location in deploy-request-sit.json is already:
+
+    gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+
+  Paste deploy-request-sit.json into the EBS Deploy job
+  (not into Tower, not into Connection Test extraVars).
+
+  Snapshot repo: you MAY overwrite 1.0-SNAPSHOT while testing.
+  A real Release Bundle version must not change after publish.
+
+
+CHECK
+-----
+  [ ] URL opens JSON (eir_number 1369, sit template
+      devops_deploy_batch_gss_sit_win)
+  [ ] Path is deploy_manifest/...json  — not gssweb/...zip
+  [ ] Zip is still at gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+  [ ] deploy-request-sit.json was NOT uploaded
+================================================================================
