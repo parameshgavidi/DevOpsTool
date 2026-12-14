@@ -1,0 +1,28 @@
+{
+  "stop_services": {
+    "default": ["Tomcat11"]
+  },
+  "pre_deployment_scripts": {
+    "default": ["backupExisting.ps1"]
+  },
+  "files": {
+    "default": {
+      "MyExampleBatch": "D:\\"
+    },
+    "dev": {
+      "devconfig\\config.ini": "D:\\MyExampleBatch"
+    },
+    "sit": {
+      "sitconfig\\config.ini": "D:\\MyExampleBatch"
+    },
+    "cat": {
+      "catconfig\\config.ini": "D:\\MyExampleBatch"
+    },
+    "prod": {
+      "prodconfig\\config.ini": "D:\\MyExampleBatch"
+    }
+  },
+  "services": {
+    "default": ["Tomcat11"]
+  }
+}
