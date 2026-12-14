@@ -1,0 +1,22 @@
+{
+  "stop_services": {
+    "default": ["REPLACE_WITH_GSS_WINDOWS_SERVICE_NAME"]
+  },
+  "pre_deployment_scripts": {
+    "default": ["REPLACE_WITH_GSS_PRE_SCRIPT.ps1"]
+  },
+  "files": {
+    "default": {
+      "REPLACE_WITH_GSS_SOURCE_FOLDER": "REPLACE_WITH_GSS_DEST_PARENT"
+    },
+    "sit": {
+      "sitconfig\\config.ini": "REPLACE_WITH_GSS_SIT_DEST"
+    }
+  },
+  "services": {
+    "default": ["REPLACE_WITH_GSS_WINDOWS_SERVICE_NAME"]
+  },
+  "post_deployment_scripts": {
+    "default": ["REPLACE_WITH_GSS_POST_SCRIPT.ps1"]
+  }
+}
