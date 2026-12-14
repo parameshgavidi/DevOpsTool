@@ -2,7 +2,7 @@ Save as deploy_manifest.json.template at the gss-web-1 Git repo root (the repo G
 Fill only REPLACE_WITH_* fields. Keep __VERSION__ untouched. Do not upload the template to Artifactory yet.
 Save zip-root-manifest.json.template as manifest.json at the zip root (next to files\ and scripts\). It has stop_services and services with GSS REPLACE_WITH placeholders. Omit any section you do not need. Do not copy Tomcat11 or D:\MyExampleBatch. This is not FY26 deploy_manifest.json. Do not upload it to Artifactory.
 Placement — deploy_manifest.json.template: stamp __VERSION__, then upload the stamped deploy_manifest.json to Artifactory eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/VERSION/deploy_manifest-VERSION.json (not the template).
-Placement — deploy-request-sit.json.template: SIT ticket for the Deploy job. Stamp __VERSION__. Do not upload to Artifactory.
+Placement — deploy-request-sit.json.template: stamp __VERSION__, then paste the stamped JSON into the EBS Deploy job (Ansible Tower). It is the SIT ticket. Do not upload to Artifactory. Do not commit the stamped request file to Git.
 Placement — zip-root-manifest.json.template: inside the deployment zip at the root, named manifest.json, alongside files\ and scripts\. Not Artifactory.
 REPLACE_WITH_GSS in zip-root-manifest.json.template (stop_services and services) is the GSS Windows service name. NIT or GSS fills the real name. Omit those sections if no service. Do not copy Tomcat11 or D:\MyExampleBatch. Not devops_deploy_batch_gss_sit_win (that is a Job Template).
 GSS Web IIS: zip-root pre_deployment_scripts contains Stop-GssWebAppPool.ps1 running Stop-WebAppPool -Name REPLACE_WITH_GSS_APP_POOL_NAME.
