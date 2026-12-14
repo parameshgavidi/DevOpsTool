@@ -2,8 +2,12 @@
 HOW TO CREATE deploy_manifest.json AND USE IT IN THE PIPELINE
 File: docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
 
-EIR 1369 GSS. DEV first. No CAT/PRD without a Change Request.
+EIR 1369 GSS. SIT first. No CAT/PRD without a Change Request.
 No passwords. Do not copy jpetstore hosts or Lance's email.
+
+Upload-ready recipe (SIT first):
+
+  docs/deploy-request/deploy_manifest.json
 ================================================================================
 
 
@@ -91,7 +95,11 @@ STEP 1 — Copy the official SHAPE (not the 9999 values)
     deployment_components[]
       name, artifact_path, deployment_type, ...
 
-  GSS starter using that shape:
+  GSS SIT-first file (upload name deploy_manifest.json):
+
+    docs/deploy-request/deploy_manifest.json
+
+  Same keys with Git notes:
 
     docs/deploy-request/deploy-manifest-gss-official-shape.json
 
@@ -100,7 +108,7 @@ STEP 1 — Copy the official SHAPE (not the 9999 values)
     devops_deploy_jpetstore_* templates
     app_websphere / app_tomcat (GSSWeb is not those)
     lance.w.weitzel@usps.gov
-    target_env cat for a first GSS run
+    target_env cat for a first GSS run (use sit)
 
 STEP 2 — Swap GSS facts you already know
   eir_number            = "1369"
@@ -113,10 +121,10 @@ STEP 2 — Swap GSS facts you already know
   artifact_path shape   =
     gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
 
-  Leave REPLACE_WITH_* on hosts, DB names, IIS maps until NIT
-  fills them. database_server_map.dev is the same kind of
-  value as HOST_LIST (the DEV Windows / DB host). We do not
-  have GSS names in email. Ask NIT.
+  Leave REPLACE_WITH_* on hosts and DB names until NIT fills
+  them. Fill SIT first: database_server_map.gss.sit is the
+  same kind of value as HOST_LIST (the SIT Windows / DB host).
+  We do not have GSS names in email. Ask NIT.
 
 STEP 3 — List GSS components (order matters)
   Ask NIT what GSS actually deploys. Likely more than one:
@@ -141,11 +149,11 @@ STEP 4 — Confirm map key names with NIT
   (for example batch_windows_template_map). Ask Eric:
 
     "What is the deploy_manifest.json map key for
-     devops_deploy_batch_gss_dev_win?"
+     devops_deploy_batch_gss_sit_win?"
 
 STEP 5 — Put the file in Git (practice)
   Save as:
-    docs/deploy-request/deploy-manifest-gss-official-shape.json
+    docs/deploy-request/deploy_manifest.json
   No secrets.
 
 STEP 6 — Upload with CI (official home)
@@ -163,25 +171,28 @@ STEP 6 — Upload with CI (official home)
   (Build #12 failed for that reason on the zip).
 
 
-CREATE THE REQUEST (every DEV deploy)
+CREATE THE REQUEST (every SIT deploy)
 -------------------------------------
-  File: docs/deploy-request/deploy-request-dev.json
+  File: docs/deploy-request/deploy-request-sit.json
 
   1. eir_number            = "1369"
-  2. target_env            = "dev"     (sample was "cat" — do not copy)
+  2. target_env            = "sit"     (sample was "cat" — do not copy)
   3. After CI, copy from Artifactory:
        rb_name
        rb_version
        rb_manifest_location
          = gov/usps/eir1369/deploy_manifest/{ver}/deploy_manifest-{ver}.json
+     Starter (Build #33 zip version):
+         rb_version = 1.0-SNAPSHOT
+         gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
   4. deployment_components = GSS list from NIT (same names as
-     in the manifest). Order = deploy order.
-  5. deploy_env / service_zone = GSS DEV values from NIT
+     in the manifest, e.g. app_gssweb). Order = deploy order.
+  5. deploy_env / service_zone = GSS SIT values from NIT
      (sample dev-0001 / SZ00001 is jpetstore)
   6. to_addr = GSS team email
   7. Paste into the EBS Deploy job the way Jenkins expects
      (parameter / file / JSON). Ask Jenkins team if unsure.
-  8. Build Now on DEV only.
+  8. Build Now on SIT only.
 
   CAT/PRD: same JSON, target_env cat or prd, Change Request first.
 
@@ -191,37 +202,39 @@ HOW THIS TIES TO WHAT YOU ALREADY RAN
   GSS Ansible Connection Test (builds #9–#14)
     Proves Tower AWXWINNP + ucd_1369_ebs + DEV template.
     extraVars: deploy_file_url, then host_list.
-    That is a DIRECT launch of devops_deploy_batch_gss_dev_win.
+    That was a DIRECT launch of devops_deploy_batch_gss_dev_win.
+    For SIT Connection Test, switch jobTemplate to
+    devops_deploy_batch_gss_sit_win and use SIT HOST_LIST.
 
   Official pipeline (this notepad)
-    Deploy job reads DEPLOY_REQUEST.
+    Deploy job reads DEPLOY_REQUEST (target_env sit).
     Downloads deploy_manifest.json.
-    Chooses template from *_template_map[target_env].
-    Chooses host from database_server_map / NIT host map.
-    Then launches the same kind of Ansible template.
+    Chooses template from *_template_map.sit
+      → devops_deploy_batch_gss_sit_win
+    Chooses host from database_server_map.gss.sit
+    Then launches that Ansible template.
 
-  You still need HOST_LIST from NIT for the Connection Test.
-  In the official pipeline, that value should live in the
-  manifest maps (ask NIT which field). Do not put AWWXINNP
-  as a host.
+  You still need SIT HOST_LIST from NIT for a Connection Test.
+  In the official pipeline, that value should live in
+  database_server_map.gss.sit. Do not put AWWXINNP as a host.
 
 
 FILL-IN TABLE (ask the team, then write JSON)
 ---------------------------------------------
   eir_number                 1369
-  application_version        ________ (Artifactory version)
-  rb_name                    ________
-  rb_version                 ________
-  rb_manifest_location       gov/usps/eir1369/deploy_manifest/________/deploy_manifest-________.json
-  DEV Windows host_list      ________  (NIT — also manifest map)
+  application_version        1.0-SNAPSHOT
+  rb_name                    1369-gssweb (confirm with JFrog)
+  rb_version                 1.0-SNAPSHOT
+  rb_manifest_location       gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+  SIT Windows host_list      ________  (NIT — also database_server_map.gss.sit)
   GSS template map key name  ________  (NIT)
-  DEV template               devops_deploy_batch_gss_dev_win
+  SIT template               devops_deploy_batch_gss_sit_win
   zip artifact_path          gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
-  GSS components + order     ________
-  deploy_env DEV             ________
-  service_zone DEV           ________
+  GSS components + order     app_gssweb (confirm with NIT)
+  deploy_env SIT             ________
+  service_zone SIT           ________
   to_addr                    ________
-  DB maps (if GSS has DB)    ________  (do not copy ditsa/dev_host)
+  SIT DB name                ________  (do not copy ditsa/dev_host)
 
 
 DO NOT

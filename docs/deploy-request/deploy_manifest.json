@@ -1,0 +1,33 @@
+{
+  "eir_number": "1369",
+  "application_version": "1.0-SNAPSHOT",
+  "database_name_map": {
+    "gss": {
+      "sit": "REPLACE_WITH_GSS_SIT_DB_NAME",
+      "dev": "REPLACE_WITH_GSS_DEV_DB_NAME",
+      "cat": "REPLACE_WITH_GSS_CAT_DB_NAME",
+      "prd": "REPLACE_WITH_GSS_PRD_DB_NAME"
+    }
+  },
+  "database_server_map": {
+    "gss": {
+      "sit": "REPLACE_WITH_GSS_SIT_HOST",
+      "dev": "REPLACE_WITH_GSS_DEV_HOST",
+      "cat": "REPLACE_WITH_GSS_CAT_HOST",
+      "prd": "REPLACE_WITH_GSS_PRD_HOST"
+    }
+  },
+  "batch_windows_template_map": {
+    "sit": "devops_deploy_batch_gss_sit_win",
+    "dev": "devops_deploy_batch_gss_dev_win",
+    "cat": "devops_deploy_batch_gss_cat_win",
+    "prd": "devops_deploy_batch_gss_prd_win"
+  },
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "artifact_path": "gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip",
+      "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE"
+    }
+  ]
+}

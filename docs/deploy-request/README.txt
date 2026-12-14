@@ -9,7 +9,8 @@ Open in this order:
 
   1. HOW-TO-CREATE-AND-USE-MANIFEST.txt
        Create deploy_manifest.json (recipe) from the FY26 sample.
-       Upload it to Artifactory. Write DEPLOY_REQUEST (ticket).
+       GSS first environment: SIT. Upload to Artifactory.
+       Write DEPLOY_REQUEST (ticket, target_env sit).
        How the EBS pipeline uses both to launch Ansible.
        How this differs from GSS Ansible Connection Test extraVars.
 
@@ -23,15 +24,18 @@ Open in this order:
   4. JSON (official keys — copy these, do not invent names)
        deploy-request-official-windows-batch.json
          jpetstore EIR 9999, CAT, Windows batch (their sample)
-       deploy-request-dev.json
        deploy-request-sit.json
+         GSS 1369. First run. target_env sit. 1.0-SNAPSHOT.
+       deploy-request-dev.json
        deploy-request-cat.json
        deploy-request-prd.json
-         GSS EIR 1369. Same keys. REPLACE_* until NIT answers.
+         Same keys. CAT/PRD need a Change Request.
+       deploy_manifest.json
+         Upload-ready recipe. SIT first. Official filename.
+         Maps still list sit/dev/cat/prd. Fill SIT host/DB
+         with NIT. Do not invent hostnames.
        deploy-manifest-gss-official-shape.json
-         Recipe using FY26 sample keys (eir_number,
-         application_version, *_map, deployment_components).
-         GSS values + REPLACE_WITH_*. Confirm map key names
+         Same JSON plus Git notes. Confirm map key names
          with NIT (batch_windows_template_map is a guess).
        deploy-manifest-gssweb.json
          Older IIS-field draft. Not the FY26 sample shape.

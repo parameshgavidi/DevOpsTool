@@ -1,26 +1,26 @@
 {
   "eir_number": "1369",
-  "application_version": "REPLACE_WITH_RB_VERSION",
-  "notes": "SHAPE from FY26 sample deploy_manifest.json (jpetstore 9999). Swap GSS values. Do not copy jpetstore hosts, DB names, WebSphere/Tomcat templates, or sample email. NIT must confirm map key names. No secrets.",
+  "application_version": "1.0-SNAPSHOT",
+  "notes": "SIT first. Same keys as docs/deploy-request/deploy_manifest.json (upload name). FY26 sample shape, not jpetstore values. Pipeline still needs all env keys; fill SIT now. NIT must confirm batch_windows_template_map, deployment_type, SIT host/DB. No secrets. Do not copy ditsa/dev_host/WebSphere/Tomcat or sample email.",
   "database_name_map": {
     "gss": {
-      "dev": "REPLACE_WITH_GSS_DEV_DB_NAME",
       "sit": "REPLACE_WITH_GSS_SIT_DB_NAME",
+      "dev": "REPLACE_WITH_GSS_DEV_DB_NAME",
       "cat": "REPLACE_WITH_GSS_CAT_DB_NAME",
       "prd": "REPLACE_WITH_GSS_PRD_DB_NAME"
     }
   },
   "database_server_map": {
     "gss": {
-      "dev": "REPLACE_WITH_GSS_DEV_HOST",
       "sit": "REPLACE_WITH_GSS_SIT_HOST",
+      "dev": "REPLACE_WITH_GSS_DEV_HOST",
       "cat": "REPLACE_WITH_GSS_CAT_HOST",
       "prd": "REPLACE_WITH_GSS_PRD_HOST"
     }
   },
   "batch_windows_template_map": {
-    "dev": "devops_deploy_batch_gss_dev_win",
     "sit": "devops_deploy_batch_gss_sit_win",
+    "dev": "devops_deploy_batch_gss_dev_win",
     "cat": "devops_deploy_batch_gss_cat_win",
     "prd": "devops_deploy_batch_gss_prd_win"
   },
@@ -28,8 +28,7 @@
     {
       "name": "app_gssweb",
       "artifact_path": "gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip",
-      "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE",
-      "comment": "GSSWeb zip from GSSWeb Build Pipeline #33 Artifactory upload. Confirm deployment_type with NIT (not app_websphere / app_tomcat / batch_unix)."
+      "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE"
     }
   ]
 }

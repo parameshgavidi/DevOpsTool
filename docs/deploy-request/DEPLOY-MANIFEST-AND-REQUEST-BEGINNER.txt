@@ -282,9 +282,9 @@ This week (beginner, DEV):
   [ ] Read docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
   [ ] Read this file
   [ ] Read docs/deploy-request/DEPLOY-REQUEST-OFFICIAL-SAMPLE.txt
-  [ ] Copy deploy-manifest-gss-official-shape.json (FY26 keys)
-  [ ] Copy deploy-request-dev.json (official keys already in it)
-  [ ] Fill eir_number 1369 + target_env dev
+  [ ] Copy deploy_manifest.json (SIT-first upload file)
+  [ ] Copy deploy-request-sit.json (target_env sit, 1.0-SNAPSHOT)
+  [ ] Fill eir_number 1369 + target_env sit
   [ ] Ask NIT: GSS deployment_components, deploy_env, service_zone
   [ ] Ask NIT: map key for devops_deploy_batch_gss_dev_win
               and database_server_map DEV host
