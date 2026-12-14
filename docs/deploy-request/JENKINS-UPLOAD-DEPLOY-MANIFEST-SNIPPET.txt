@@ -1,27 +1,27 @@
 ================================================================================
-ADD THIS TO GSSWEB BUILD PIPELINE (CLASSIC6) — MANIFEST UPLOAD
+ADD THIS TO GSSWEB BUILD PIPELINE (CLASSIC6) — STAMP + UPLOAD MANIFEST
 File: docs/deploy-request/JENKINS-UPLOAD-DEPLOY-MANIFEST-SNIPPET.txt
 
-Not a full pipeline. Add to the existing Artifactory stage
-that already uploads the zip (Build #33).
+Not a full pipeline. Add to the Artifactory stage that already
+uploads the zip (Build #33).
 
-GSSWeb job checks out gss-web-1, so writeFile creates
-deploy_manifest.json on the agent. Then jf rt upload uses
-the SAME login as the zip.
+GSSWeb job checks out gss-web-1, not DevOpsTool. writeFile the
+TEMPLATE with __VERSION__. Then stamp from RELEASE (same as the zip).
 
-Do not upload deploy-request-sit.json.
-No passwords in this file.
+Do not upload deploy-request-sit.json. No passwords.
+Manual stamp (VDI): docs/deploy-request/stamp-deploy-manifest.bat
+Template: docs/deploy-request/deploy_manifest.json.template
 ================================================================================
 
 
-A. GROOVY — put this INSIDE the Artifactory stage, BEFORE the bat '''
-   (same withCredentials / ART_USER / ART_PASS block is fine)
+A. GROOVY — inside the Artifactory stage, BEFORE the bat '''
+   writeFile the TEMPLATE (placeholder __VERSION__, not 1.0-SNAPSHOT)
 
 --------------------------------------------------------------------------------
-writeFile file: 'deploy_manifest.json', text: '''
+writeFile file: 'deploy_manifest.json.template', text: '''
 {
   "eir_number": "1369",
-  "application_version": "1.0-SNAPSHOT",
+  "application_version": "__VERSION__",
   "database_name_map": {
     "gss": {
       "sit": "REPLACE_WITH_GSS_SIT_DB_NAME",
@@ -47,7 +47,7 @@ writeFile file: 'deploy_manifest.json', text: '''
   "deployment_components": [
     {
       "name": "app_gssweb",
-      "artifact_path": "gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip",
+      "artifact_path": "gov/usps/eir1369/gssweb/__VERSION__/gssweb-__VERSION__.zip",
       "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE"
     }
   ]
@@ -56,30 +56,40 @@ writeFile file: 'deploy_manifest.json', text: '''
 --------------------------------------------------------------------------------
 
 
-B. BAT — add this AFTER the existing zip jf rt upload line,
-   BEFORE jf rt build-publish
+B. BAT — AFTER the zip jf rt upload, BEFORE jf rt build-publish
 
-   Existing zip line (do not remove):
+   Zip line (do not remove):
 
      jf rt upload "%ZIP%" "%ARTIFACTORY_REPO%/gov/usps/eir1369/gssweb/%RELEASE%-SNAPSHOT/gssweb-%RELEASE%-SNAPSHOT.zip"
 
-   Add:
+   Add (RELEASE=1.0 → VERSION=1.0-SNAPSHOT, same as the zip):
 
+     set "VERSION=%RELEASE%-SNAPSHOT"
+     echo Stamp deploy_manifest.json VERSION=%VERSION%
+     powershell -NoProfile -Command "$v=$env:VERSION; $tpl=Get-Content -Raw 'deploy_manifest.json.template'; $out=$tpl.Replace('__VERSION__',$v); $utf8=New-Object System.Text.UTF8Encoding $false; [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'deploy_manifest.json'), $out, $utf8); Write-Host ('STAMP_OK VERSION=' + $v)"
      echo Upload deploy_manifest.json
-     jf rt upload "deploy_manifest.json" "%ARTIFACTORY_REPO%/gov/usps/eir1369/deploy_manifest/%RELEASE%-SNAPSHOT/deploy_manifest-%RELEASE%-SNAPSHOT.json"
+     jf rt upload "deploy_manifest.json" "%ARTIFACTORY_REPO%/gov/usps/eir1369/deploy_manifest/%VERSION%/deploy_manifest-%VERSION%.json"
 
-   With RELEASE=1.0 that is:
+   CLASSIC6 already has RELEASE in the bat (parameter).
+   application_version and artifact_path get the SAME string as the zip folder.
 
-     eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+
+C. MANUAL (VDI, not Jenkins)
+
+     cd folder-with-template
+     set VERSION=1.0-SNAPSHOT
+     docs\deploy-request\stamp-deploy-manifest.bat
+     jf rt upload deploy_manifest.json eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/%VERSION%/deploy_manifest-%VERSION%.json
+
+   Or CLASSIC6-style:
+
+     set RELEASE=1.0
+     docs\deploy-request\stamp-deploy-manifest.bat
 
 
-C. SAVE → Build with Parameters → RELEASE=1.0
+D. SAVE → Build with Parameters → RELEASE=1.0
    Same ARTIFACTORY_CREDENTIAL as Build #33.
 
-
-CONFIRM
--------
-  Console: second upload success for .json
-  Browser:
-    https://artifactory.usps.gov/artifactory/eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
+CONFIRM: console STAMP_OK, second upload success=1, JSON in Artifactory
+shows application_version equal to the zip folder (1.0-SNAPSHOT).
 ================================================================================
