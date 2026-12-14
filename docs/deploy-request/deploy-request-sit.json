@@ -1,15 +1,15 @@
 {
   "eir_number": "1369",
   "rb_name": "1369-gssweb",
-  "rb_version": "REPLACE_WITH_RB_VERSION",
-  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/REPLACE_WITH_RB_VERSION/deploy_manifest-REPLACE_WITH_RB_VERSION.json",
+  "rb_version": "1.0-SNAPSHOT",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json",
   "target_env": "sit",
   "deployment_components": [
     {
-      "name": "app_windows",
+      "name": "app_gssweb",
       "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
-      "deploy_env": "REPLACE_WITH_NIT_DEPLOY_ENV",
-      "service_zone": ["REPLACE_WITH_NIT_SERVICE_ZONE"]
+      "deploy_env": "REPLACE_WITH_NIT_SIT_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_SIT_SERVICE_ZONE"]
     }
   ],
   "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"

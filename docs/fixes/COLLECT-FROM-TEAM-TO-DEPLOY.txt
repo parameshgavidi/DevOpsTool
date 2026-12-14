@@ -2,7 +2,7 @@
 COLLECT FROM THE TEAM — GSS ANSIBLE / EBS DEPLOY
 File: docs/fixes/COLLECT-FROM-TEAM-TO-DEPLOY.txt
 
-EIR 1369 GSS. DEV first. No CAT/PRD without a Change Request.
+EIR 1369 GSS. SIT first. No CAT/PRD without a Change Request.
 No passwords in this list. Do not invent hostnames or URLs.
 ================================================================================
 
@@ -24,15 +24,17 @@ ALREADY HAVE (do not ask again)
   Proven by builds: #9 connect, #12 wrong URL, #14 zip downloaded.
 
 
-NEED NOW — to finish DEV Tower launch (Build #14 blocker)
----------------------------------------------------------
+NEED NOW — SIT first (manifest + Tower)
+---------------------------------------
 Ask NIT (Eric Honaker) / GSS deploy owners:
 
-  1. HOST_LIST
-     Exact DEV Windows hostname OR Tower inventory group
-     for template devops_deploy_batch_gss_dev_win.
+  1. HOST_LIST (SIT)
+     Exact SIT Windows hostname OR Tower inventory group
+     for template devops_deploy_batch_gss_sit_win.
      Used as:  hosts: "{{ host_list }}"
-     DEV only. Not AWWXINNP (that is the Tower server).
+     Also goes in deploy_manifest.json as
+     database_server_map.gss.sit
+     Not AWWXINNP (that is the Tower server).
      Not CAT/PRD.
 
      Write it here:  ________________________________
