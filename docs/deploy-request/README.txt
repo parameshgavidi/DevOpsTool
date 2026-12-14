@@ -14,6 +14,13 @@ Open in this order:
        How the EBS pipeline uses both to launch Ansible.
        How this differs from GSS Ansible Connection Test extraVars.
 
+     HOW-TO-UPLOAD-MANIFEST-TO-ARTIFACTORY.txt
+       Stamp deploy_manifest.json from the template (__VERSION__)
+       so it matches RELEASE-SNAPSHOT, then jf rt upload.
+       Do not upload the SIT request JSON.
+       Template: deploy_manifest.json.template
+       Stamp:    stamp-deploy-manifest.bat
+
   2. DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
        Who / where / how. Kitchen picture. Q4 field table.
 

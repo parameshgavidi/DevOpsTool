@@ -157,18 +157,26 @@ STEP 5 — Put the file in Git (practice)
   No secrets.
 
 STEP 6 — Upload with CI (official home)
-  Jenkins Build / Artifactory job must publish:
+  Same jf rt upload as the GSSWeb zip (Build #33).
+
+  Numbered steps + Jenkins snippet:
+
+    docs/deploy-request/HOW-TO-UPLOAD-MANIFEST-TO-ARTIFACTORY.txt
+    docs/deploy-request/JENKINS-UPLOAD-DEPLOY-MANIFEST-SNIPPET.txt
+
+  Jenkins Build must publish:
 
     1. the zip(s)
     2. deploy_manifest.json
 
-  Path pattern from the request sample:
+  Command (RELEASE=1.0):
 
-    gov/usps/eir1369/deploy_manifest/{version}/deploy_manifest-{version}.json
+    jf rt upload deploy_manifest.json eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/1.0-SNAPSHOT/deploy_manifest-1.0-SNAPSHOT.json
 
   After a green build, open Artifactory and confirm that path.
   Do not leave the recipe only as a Jenkins /artifact/ link
   (Build #12 failed for that reason on the zip).
+  Do not upload deploy-request-sit.json.
 
 
 CREATE THE REQUEST (every SIT deploy)
