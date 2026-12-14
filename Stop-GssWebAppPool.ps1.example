@@ -1,0 +1,5 @@
+# GSS Web IIS example (not GSS Windows batch).
+# Copy into the zip scripts\ folder as Stop-GssWebAppPool.ps1
+# Fill REPLACE_WITH_GSS_APP_POOL_NAME (IIS app pool, not a Windows service).
+Import-Module WebAdministration
+Stop-WebAppPool -Name "REPLACE_WITH_GSS_APP_POOL_NAME"

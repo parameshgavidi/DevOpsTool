@@ -1,9 +1,10 @@
 {
+  "_comment": "GSS Web IIS examples: pre_deployment_scripts Stop-GssWebAppPool.ps1 runs Stop-WebAppPool -Name REPLACE_WITH_GSS_APP_POOL_NAME; post_deployment_scripts Start-GssWebAppPool.ps1 runs Start-WebAppPool -Name REPLACE_WITH_GSS_APP_POOL_NAME. Copy those .ps1 files into zip scripts\\. Omit this _comment key when saving as zip-root manifest.json if NIT JSONLint rejects extra keys. stop_services and services stay GSS Windows service names, not app pools.",
   "stop_services": {
     "default": ["REPLACE_WITH_GSS_WINDOWS_SERVICE_NAME"]
   },
   "pre_deployment_scripts": {
-    "default": ["REPLACE_WITH_GSS_PRE_SCRIPT.ps1"]
+    "default": ["Stop-GssWebAppPool.ps1"]
   },
   "files": {
     "default": {
@@ -17,6 +18,6 @@
     "default": ["REPLACE_WITH_GSS_WINDOWS_SERVICE_NAME"]
   },
   "post_deployment_scripts": {
-    "default": ["REPLACE_WITH_GSS_POST_SCRIPT.ps1"]
+    "default": ["Start-GssWebAppPool.ps1"]
   }
 }
