@@ -1,0 +1,235 @@
+================================================================================
+HOW TO CREATE deploy_manifest.json AND USE IT IN THE PIPELINE
+File: docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
+
+EIR 1369 GSS. DEV first. No CAT/PRD without a Change Request.
+No passwords. Do not copy jpetstore hosts or Lance's email.
+================================================================================
+
+
+TWO FILES (your screenshots)
+----------------------------
+  1. deploy_manifest.json     RECIPE  (screenshot: Sample deployment
+                             manifest). Written ONCE per version.
+                             Lives in Artifactory. Immutable.
+
+  2. DEPLOY_REQUEST JSON      ORDER TICKET (screenshot: Sample deploy
+                             request for windows batch). Written
+                             EVERY run. Points at the recipe.
+
+  Pipeline = kitchen. It reads the ticket, downloads the recipe
+  from Artifactory, looks up DEV/SIT/CAT/PRD maps, then launches
+  Ansible.
+
+  These are NOT typed into GSS Ansible Connection Test extraVars.
+  extraVars (deploy_file_url, host_list) is the NIT template test
+  you already ran. The official EBS deploy job uses the JSON pair.
+
+
+WHAT THE MANIFEST IS FOR
+------------------------
+  From the FY26 page:
+
+    Single source of truth for all components in this application
+    version and HOW they deploy.
+
+    Immutable: after it is in a Release Bundle, do not edit it.
+    New version = new bundle + new deploy_manifest.json.
+
+    Location: inside the Artifactory Release Bundle. The request
+    tells the pipeline the path (rb_manifest_location).
+
+
+HOW THE PIPELINE USES THEM (official EBS order)
+-----------------------------------------------
+  1. You (DEV/SIT) or ServiceNow (CAT/PRD) start the Deploy job
+     with DEPLOY_REQUEST JSON.
+
+  2. Pipeline reads from the request:
+       eir_number
+       rb_name
+       rb_version
+       rb_manifest_location
+       target_env
+       deployment_components[]
+       to_addr
+
+  3. Pipeline downloads deploy_manifest.json from Artifactory
+     using rb_name + rb_version + rb_manifest_location.
+
+  4. Pipeline looks at target_env (dev / sit / cat / prd) and
+     the maps in the manifest, for example:
+
+       database_server_map  → host for that env
+       *_template_map       → Ansible Job Template for that env
+
+     That is how HOST_LIST / template name get filled in the
+     official pipeline (not by guessing in Jenkins extraVars).
+
+  5. For each item in deployment_components (top to bottom):
+       find the component in the manifest
+       pick artifact_path
+       pick the Job Template from the map
+       launch Ansible Tower (ucd_1369_ebs)
+
+  6. Ansible deploys that component. Email to_addr.
+
+
+CREATE THE MANIFEST (do this once per version)
+----------------------------------------------
+STEP 1 — Copy the official SHAPE (not the 9999 values)
+  Sample keys from your screenshot:
+
+    eir_number
+    application_version
+    database_name_map
+    database_server_map
+    db_postgresql_template_map
+    db_oracle_template_map
+    app_websphere_template_map
+    batch_unix_template_map
+    deployment_components[]
+      name, artifact_path, deployment_type, ...
+
+  GSS starter using that shape:
+
+    docs/deploy-request/deploy-manifest-gss-official-shape.json
+
+  Do NOT copy:
+    eir 9999, jpetstore, ditsa/qitsa/pitsa
+    devops_deploy_jpetstore_* templates
+    app_websphere / app_tomcat (GSSWeb is not those)
+    lance.w.weitzel@usps.gov
+    target_env cat for a first GSS run
+
+STEP 2 — Swap GSS facts you already know
+  eir_number            = "1369"
+  application_version   = Artifactory version (Build #33 used 1.0-SNAPSHOT)
+  batch Windows templates (Eric already named these):
+    devops_deploy_batch_gss_dev_win
+    devops_deploy_batch_gss_sit_win
+    devops_deploy_batch_gss_cat_win
+    devops_deploy_batch_gss_prd_win
+  artifact_path shape   =
+    gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+
+  Leave REPLACE_WITH_* on hosts, DB names, IIS maps until NIT
+  fills them. database_server_map.dev is the same kind of
+  value as HOST_LIST (the DEV Windows / DB host). We do not
+  have GSS names in email. Ask NIT.
+
+STEP 3 — List GSS components (order matters)
+  Ask NIT what GSS actually deploys. Likely more than one:
+
+    GSS Web (IIS Copy Files)
+    GSS API (if separate)
+    Windows services / MSI
+    Database
+
+  Do not paste jpetstore:
+    stop_server / deploy_cmp1 / app_frontend_tomcat
+
+  Each component needs:
+    name
+    artifact_path          (Artifactory path, not ebs.usps.gov)
+    deployment_type        (NIT name: batch_windows / iis / db_oracle / ...)
+    plus type-specific fields NIT listed
+
+STEP 4 — Confirm map key names with NIT
+  Sample used batch_unix_template_map and app_websphere_template_map.
+  GSS Windows-batch templates may be a different map key
+  (for example batch_windows_template_map). Ask Eric:
+
+    "What is the deploy_manifest.json map key for
+     devops_deploy_batch_gss_dev_win?"
+
+STEP 5 — Put the file in Git (practice)
+  Save as:
+    docs/deploy-request/deploy-manifest-gss-official-shape.json
+  No secrets.
+
+STEP 6 — Upload with CI (official home)
+  Jenkins Build / Artifactory job must publish:
+
+    1. the zip(s)
+    2. deploy_manifest.json
+
+  Path pattern from the request sample:
+
+    gov/usps/eir1369/deploy_manifest/{version}/deploy_manifest-{version}.json
+
+  After a green build, open Artifactory and confirm that path.
+  Do not leave the recipe only as a Jenkins /artifact/ link
+  (Build #12 failed for that reason on the zip).
+
+
+CREATE THE REQUEST (every DEV deploy)
+-------------------------------------
+  File: docs/deploy-request/deploy-request-dev.json
+
+  1. eir_number            = "1369"
+  2. target_env            = "dev"     (sample was "cat" — do not copy)
+  3. After CI, copy from Artifactory:
+       rb_name
+       rb_version
+       rb_manifest_location
+         = gov/usps/eir1369/deploy_manifest/{ver}/deploy_manifest-{ver}.json
+  4. deployment_components = GSS list from NIT (same names as
+     in the manifest). Order = deploy order.
+  5. deploy_env / service_zone = GSS DEV values from NIT
+     (sample dev-0001 / SZ00001 is jpetstore)
+  6. to_addr = GSS team email
+  7. Paste into the EBS Deploy job the way Jenkins expects
+     (parameter / file / JSON). Ask Jenkins team if unsure.
+  8. Build Now on DEV only.
+
+  CAT/PRD: same JSON, target_env cat or prd, Change Request first.
+
+
+HOW THIS TIES TO WHAT YOU ALREADY RAN
+-------------------------------------
+  GSS Ansible Connection Test (builds #9–#14)
+    Proves Tower AWXWINNP + ucd_1369_ebs + DEV template.
+    extraVars: deploy_file_url, then host_list.
+    That is a DIRECT launch of devops_deploy_batch_gss_dev_win.
+
+  Official pipeline (this notepad)
+    Deploy job reads DEPLOY_REQUEST.
+    Downloads deploy_manifest.json.
+    Chooses template from *_template_map[target_env].
+    Chooses host from database_server_map / NIT host map.
+    Then launches the same kind of Ansible template.
+
+  You still need HOST_LIST from NIT for the Connection Test.
+  In the official pipeline, that value should live in the
+  manifest maps (ask NIT which field). Do not put AWWXINNP
+  as a host.
+
+
+FILL-IN TABLE (ask the team, then write JSON)
+---------------------------------------------
+  eir_number                 1369
+  application_version        ________ (Artifactory version)
+  rb_name                    ________
+  rb_version                 ________
+  rb_manifest_location       gov/usps/eir1369/deploy_manifest/________/deploy_manifest-________.json
+  DEV Windows host_list      ________  (NIT — also manifest map)
+  GSS template map key name  ________  (NIT)
+  DEV template               devops_deploy_batch_gss_dev_win
+  zip artifact_path          gov/usps/eir1369/gssweb/1.0-SNAPSHOT/gssweb-1.0-SNAPSHOT.zip
+  GSS components + order     ________
+  deploy_env DEV             ________
+  service_zone DEV           ________
+  to_addr                    ________
+  DB maps (if GSS has DB)    ________  (do not copy ditsa/dev_host)
+
+
+DO NOT
+------
+  [ ] Copy 9999-jpetstore values into GSS files
+  [ ] Use WebSphere / Tomcat maps for GSSWeb IIS
+  [ ] Edit a manifest after it is in a Release Bundle
+  [ ] Point rb_manifest_location at ebs.usps.gov /artifact/
+  [ ] Deploy CAT/PRD with no Change Request
+  [ ] Put passwords in JSON
+================================================================================

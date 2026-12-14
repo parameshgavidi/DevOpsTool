@@ -20,6 +20,12 @@ GSS 1369 copies using the same keys:
   docs/deploy-request/deploy-request-cat.json
   docs/deploy-request/deploy-request-prd.json
 
+Create the matching RECIPE (deploy_manifest.json) and how
+the pipeline uses both files:
+
+  docs/deploy-request/HOW-TO-CREATE-AND-USE-MANIFEST.txt
+  docs/deploy-request/deploy-manifest-gss-official-shape.json
+
 Beginner Q&A (who / where / how):
 
   docs/deploy-request/DEPLOY-MANIFEST-AND-REQUEST-BEGINNER.txt
