@@ -1,2 +1,0 @@
-This is zip-root manifest.json (NIT payload inside the zip), not FY26 deploy_manifest.json. Save as manifest.json at the zip root next to files\ and scripts\.
-Omit any section you do not need. Fill only REPLACE_WITH_*. Do not copy Tomcat11 or D:\MyExampleBatch. SIT first. Do not upload this file to Artifactory.

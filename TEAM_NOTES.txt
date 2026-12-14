@@ -1,2 +1,3 @@
 Save as deploy_manifest.json.template at the gss-web-1 Git repo root (the repo GSSWeb Build already checks out).
 Fill only REPLACE_WITH_* fields. Keep __VERSION__ untouched. Do not upload to Artifactory yet.
+Save zip-root-manifest.json.template as manifest.json at the zip root (next to files\ and scripts\). It has stop_services and services with GSS REPLACE_WITH placeholders. Omit any section you do not need. Do not copy Tomcat11 or D:\MyExampleBatch. This is not FY26 deploy_manifest.json. Do not upload it to Artifactory.
