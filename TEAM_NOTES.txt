@@ -4,3 +4,4 @@ Save zip-root-manifest.json.template as manifest.json at the zip root (next to f
 Placement — deploy_manifest.json.template: stamp __VERSION__, then upload the stamped deploy_manifest.json to Artifactory eir-1369-snapshot/gov/usps/eir1369/deploy_manifest/VERSION/deploy_manifest-VERSION.json (not the template).
 Placement — deploy-request-sit.json.template: SIT ticket for the Deploy job. Stamp __VERSION__. Do not upload to Artifactory.
 Placement — zip-root-manifest.json.template: inside the deployment zip at the root, named manifest.json, alongside files\ and scripts\. Not Artifactory.
+REPLACE_WITH_GSS in zip-root-manifest.json.template (stop_services and services) is the GSS Windows service name. NIT or GSS fills the real name. Omit those sections if no service. Do not copy Tomcat11 or D:\MyExampleBatch. Not devops_deploy_batch_gss_sit_win (that is a Job Template).
