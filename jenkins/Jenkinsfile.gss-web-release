@@ -18,6 +18,7 @@ pipeline {
             required: true
         )
         string(name: 'RELEASE', defaultValue: '1.0', description: 'REQUIRED: artifact and bundle version, e.g. 1.0 (Classic 9).')
+        choice(name: 'TARGET_ENV', choices: ['SIT', 'DEV', 'CAT', 'PRD'], description: 'Which Deploy_Request_*.json to stamp and upload. Default SIT if unset.')
         string(name: 'GIT_BRANCH', defaultValue: 'main', description: 'Branch to build')
     }
 
@@ -206,8 +207,15 @@ pipeline {
                     if (!m.matches()) error("'RELEASE' must look like 1.0")
                     if (rel != params.RELEASE) error("RELEASE has spaces around it: '${params.RELEASE}'")
                     env.RELEASE_LINE = rel
-                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${rel}"
-                    echo "Building ${rel}"
+                    def te = (params.TARGET_ENV ?: 'SIT').toString().trim().toUpperCase()
+                    if (!te) te = 'SIT'
+                    if (!(te in ['SIT', 'DEV', 'CAT', 'PRD'])) {
+                        error("TARGET_ENV must be SIT, DEV, CAT, or PRD (got '${params.TARGET_ENV}')")
+                    }
+                    env.TARGET_ENV = te
+                    env.REQ_FILE = "Deploy_Request_${te}.json"
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${rel} ${te}"
+                    echo "Building ${rel} TARGET_ENV=${te} request=${env.REQ_FILE}"
                 }
             }
         }
@@ -325,16 +333,17 @@ pipeline {
                             Set-Content target\\deploy_manifest.json -Encoding UTF8
                         Get-Content target\\deploy_manifest.json | ConvertFrom-Json | Out-Null
 
-                        # Stamp the version into the four request files. Job 3 (CAT/PRD, no Git access)
-                        # downloads them from Artifactory, so a CR can only promote a version that this build produced.
-                        Get-ChildItem 'Deploy_Requests' -Filter 'Deploy_Request_*.json' | ForEach-Object {
-                            $out = Join-Path 'target\\deploy_requests' $_.Name
-                            (Get-Content $_.FullName -Raw) -replace '@RELEASE@', $env:RELEASE |
-                                Set-Content $out -Encoding UTF8
-                            $r = Get-Content $out -Raw | ConvertFrom-Json
-                            if ($r.rb_version -ne $env:RELEASE) { throw "$($_.Name): rb_version must be $($env:RELEASE) (found $($r.rb_version))" }
-                            Write-Host "Request $($_.Name) stamped with $($env:RELEASE)"
-                        }
+                        # Stamp only the selected environment request (TARGET_ENV, default SIT).
+                        $req = $env:REQ_FILE
+                        if (-not $req) { $req = 'Deploy_Request_SIT.json' }
+                        $src = Join-Path 'Deploy_Requests' $req
+                        if (-not (Test-Path $src)) { throw "Missing $src (TARGET_ENV=$($env:TARGET_ENV))" }
+                        $out = Join-Path 'target\\deploy_requests' $req
+                        (Get-Content $src -Raw) -replace '@RELEASE@', $env:RELEASE |
+                            Set-Content $out -Encoding UTF8
+                        $r = Get-Content $out -Raw | ConvertFrom-Json
+                        if ($r.rb_version -ne $env:RELEASE) { throw "${req}: rb_version must be $($env:RELEASE) (found $($r.rb_version))" }
+                        Write-Host "Request $req stamped with $($env:RELEASE) TARGET_ENV=$($env:TARGET_ENV)"
                     '''
                 }
             }
@@ -354,7 +363,7 @@ pipeline {
                             jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
                             jf rt ping --server-id=artifactory
                             jf rt upload "target\\gssweb.zip" "${env.ART_REPO}/${env.ART_BASE}/gssweb/${env.RELEASE}/gssweb-${env.RELEASE}.zip" || exit /b
-                            jf rt upload "target\\deploy_requests\\*.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/" --flat || exit /b
+                            jf rt upload "target\\deploy_requests\\%REQ_FILE%" "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/" --flat || exit /b
                             jf rt upload "target\\deploy_manifest.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_manifest/${env.RELEASE}/deploy_manifest-${env.RELEASE}.json" || exit /b
                             jf rt build-publish
                         """

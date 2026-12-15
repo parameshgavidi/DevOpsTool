@@ -75,6 +75,8 @@ def main() -> int:
         "gss-web-1",
         "ART_BASE               = 'gov/usps/eir1369'",
         "gssweb/${env.RELEASE}",
+        "choice(name: 'TARGET_ENV'",
+        "Deploy_Request_${te}.json",
     ):
         if needle not in jf:
             print(f"FAIL: Jenkinsfile missing {needle!r}")
