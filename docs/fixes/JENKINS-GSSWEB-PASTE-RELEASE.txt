@@ -1,0 +1,96 @@
+================================================================================
+GSSWEB JENKINS — SAME AS DB BUILD (RELEASE BUNDLE)
+File: docs/fixes/JENKINS-GSSWEB-PASTE-RELEASE.txt
+
+Use THIS file for GSSWebBuild when you want Artifactory + Release Bundle
+like the GSS Database job (gss-DevSecOps-Database notepad).
+
+Do not paste CLASSIC9 for that. CLASSIC9 still uploads SNAPSHOT only
+(eir-1369-snapshot, no bundle).
+
+Pipeline source (same script as START PASTE):
+
+  jenkins/Jenkinsfile.gss-web-release
+
+Kit JSON (reference copies; Jenkins writeFile's them because gss-web-1
+does not hold the kit):
+
+  docs/gssweb-release-kit/DeployManifest.json
+  docs/gssweb-release-kit/Deploy_Requests/Deploy_Request_*.json
+================================================================================
+
+
+WHAT THE DB JOB DID (keep that job as-is)
+-----------------------------------------
+  Git:     github.usps.gov/appdev/gss-DevSecOps-Database
+  Repo:    eir-1369-release
+  Path:    gov/usps/eir1369/{database,db-refresh,deploy_manifest,deploy_requests}/<RELEASE>/
+  Bundle:  1369-gss
+  RELEASE: A9.3.1100
+  Stamp:   @RELEASE@ in DeployManifest.json and Deploy_Request_*.json
+  jf:      rt upload, rt build-publish, rbdell, rbc
+
+
+WHAT GSS WEB GETS (this paste)
+------------------------------
+  Git:     github.usps.gov/appdev/gss-web-1
+  Repo:    eir-1369-release   (not eir-1369-snapshot)
+  Zip:     gov/usps/eir1369/gssweb/<RELEASE>/gssweb-<RELEASE>.zip
+  Manifest:gov/usps/eir1369/deploy_manifest/<RELEASE>/deploy_manifest-<RELEASE>.json
+  Requests:gov/usps/eir1369/deploy_requests/<RELEASE>/Deploy_Request_*.json
+  Bundle:  1369-gssweb
+  RELEASE: same A9.3.1100 rule as DB
+  Build:   CLASSIC9 MSBuild (no Sonar, no security_gate)
+
+Do not overwrite the DB zip folders (database / db-refresh).
+If DB and GSS Web use the SAME RELEASE string, they share
+deploy_manifest/<RELEASE>/ — pick a new RELEASE for web, or
+run DB last if NIT wants one combined recipe.
+
+
+HOW TO PASTE
+------------
+1. Open jenkins/Jenkinsfile.gss-web-release (or START PASTE below).
+2. Copy from  pipeline {  through the last  }
+3. Jenkins → Applications / 1369 - GSS / Build / GSSWebBuild → Configure
+4. Pipeline script box: delete all, paste
+5. Groovy Sandbox CHECKED. Save.
+6. Build with Parameters:
+     ARTIFACTORY_CREDENTIAL  same as DB (deploy1369 / 1369 - Artifactory)
+     RELEASE                 A9.3.1100   (or the next Seq)
+     GIT_BRANCH              main
+7. Console should show ZIP_OK, three jf rt upload success, then
+   jf rbc 1369-gssweb A9.3.1100
+8. Artifactory tree: eir-1369-release / gov / usps / eir1369 / gssweb / A9.3.1100
+
+
+STAGES
+------
+  Check credentials
+  SCM
+  Check repo layout     (gssweb.sln in gss-web-1)
+  Check RELEASE
+  Build                 (MSBuild restore + build)
+  Package GSS Web artifact + manifest
+  Upload to Artifactory (release repo)
+  Create Release Bundle
+
+
+START PASTE
+================================================================================
+Copy the entire contents of jenkins/Jenkinsfile.gss-web-release
+(from "pipeline {" through the last closing "}").
+================================================================================
+END PASTE
+================================================================================
+
+
+CONFIRM
+-------
+  [ ] Zip is NOT under eir-1369-snapshot / ... / 1.0-SNAPSHOT
+  [ ] Zip is under eir-1369-release / gov/usps/eir1369/gssweb/<RELEASE>/
+  [ ] deploy_manifest-<RELEASE>.json application_version equals RELEASE
+  [ ] rb_version in each Deploy_Request_*.json equals RELEASE
+  [ ] Release bundle 1369-gssweb version RELEASE exists
+  [ ] DB job was not edited
+================================================================================

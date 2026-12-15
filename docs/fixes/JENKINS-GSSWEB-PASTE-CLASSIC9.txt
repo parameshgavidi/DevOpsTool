@@ -2,7 +2,11 @@
 GSSWEB JENKINS — PASTE THIS FILE (CLASSIC9)
 File: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC9.txt
 
-Use THIS file. Do not paste CLASSIC8.
+Use THIS file only for SNAPSHOT zip (eir-1369-snapshot). Do not paste CLASSIC8.
+For DB-style release repo + Release Bundle, paste:
+
+  docs/fixes/JENKINS-GSSWEB-PASTE-RELEASE.txt
+  jenkins/Jenkinsfile.gss-web-release
 
 WHY CLASSIC9 (GSSWebBuild #2)
 -----------------------------
