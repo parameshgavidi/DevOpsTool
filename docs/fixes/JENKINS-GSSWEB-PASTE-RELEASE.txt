@@ -39,7 +39,7 @@ WHAT GSS WEB GETS (this paste)
   Manifest:gov/usps/eir1369/deploy_manifest/<RELEASE>/deploy_manifest-<RELEASE>.json
   Requests:gov/usps/eir1369/deploy_requests/<RELEASE>/Deploy_Request_*.json
   Bundle:  1369-gssweb
-  RELEASE: same A9.3.1100 rule as DB
+  RELEASE: 1.0 (Classic 9; not the DB A9.3.1100 string)
   Build:   CLASSIC9 MSBuild (no Sonar, no security_gate)
 
 Do not overwrite the DB zip folders (database / db-refresh).
@@ -57,11 +57,11 @@ HOW TO PASTE
 5. Groovy Sandbox CHECKED. Save.
 6. Build with Parameters:
      ARTIFACTORY_CREDENTIAL  same as DB (deploy1369 / 1369 - Artifactory)
-     RELEASE                 A9.3.1100   (or the next Seq)
+     RELEASE                 1.0
      GIT_BRANCH              main
 7. Console should show ZIP_OK, three jf rt upload success, then
-   jf rbc 1369-gssweb A9.3.1100
-8. Artifactory tree: eir-1369-release / gov / usps / eir1369 / gssweb / A9.3.1100
+   jf rbc 1369-gssweb 1.0
+8. Artifactory tree: eir-1369-release / gov / usps / eir1369 / gssweb / 1.0
 
 
 STAGES

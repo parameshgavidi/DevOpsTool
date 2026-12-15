@@ -17,7 +17,7 @@ pipeline {
             credentialType: 'com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl',
             required: true
         )
-        string(name: 'RELEASE', defaultValue: '', description: 'REQUIRED: release / Sprint / Build, e.g. A9.3.1100 = release 9.3, Sprint 1, Build 1 (A<release>.<Sprint><Build>0<Seq>). Becomes the artifact and bundle version.')
+        string(name: 'RELEASE', defaultValue: '1.0', description: 'REQUIRED: artifact and bundle version, e.g. 1.0 (Classic 9).')
         string(name: 'GIT_BRANCH', defaultValue: 'main', description: 'Branch to build')
     }
 
@@ -199,18 +199,15 @@ pipeline {
         stage('Check RELEASE') {
             steps {
                 script {
-                    // RELEASE is typed in when the build runs: A<release>.<Sprint><Build>0<Seq>, e.g. A9.3.1100
+                    // RELEASE is typed in when the build runs, e.g. 1.0 (Classic 9).
                     def rel = params.RELEASE?.trim()
-                    if (!rel) error('RELEASE is required, e.g. A9.3.1100 (release 9.3, Sprint 1, Build 1)')
-                    def m = (rel =~ /^A(\d+)\.(\d+)\.([1-9])([1-9])0(\d)$/)
-                    if (!m.matches()) error("'RELEASE' must look like A9.3.1100 (A<release>.<Sprint><Build>0<Seq>, Sprint and Build 1-9)")
+                    if (!rel) error('RELEASE is required, e.g. 1.0')
+                    def m = (rel =~ /^\d+\.\d+$/)
+                    if (!m.matches()) error("'RELEASE' must look like 1.0")
                     if (rel != params.RELEASE) error("RELEASE has spaces around it: '${params.RELEASE}'")
-                    env.RELEASE_LINE = "${m.group(1)}.${m.group(2)}"
-                    def sprint = m.group(3)
-                    def buildn = m.group(4)
-                    def seq = m.group(5)
+                    env.RELEASE_LINE = rel
                     currentBuild.displayName = "#${env.BUILD_NUMBER} ${rel}"
-                    echo "Building ${rel}: release ${env.RELEASE_LINE}, Sprint ${sprint}, Build ${buildn}" + (seq != '0' ? ", rebuild ${seq}" : '')
+                    echo "Building ${rel}"
                 }
             }
         }

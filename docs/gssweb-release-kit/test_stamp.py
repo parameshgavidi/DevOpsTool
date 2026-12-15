@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-RELEASE_RE = re.compile(r"^A(\d+)\.(\d+)\.([1-9])([1-9])0(\d)$")
+RELEASE_RE = re.compile(r"^\d+\.\d+$")
 STAGE_NAMES = [
     "Check credentials",
     "SCM",
@@ -26,15 +26,12 @@ def stamp(text: str, release: str) -> str:
 
 
 def main() -> int:
-    release = sys.argv[1] if len(sys.argv) > 1 else "A9.3.1100"
+    release = sys.argv[1] if len(sys.argv) > 1 else "1.0"
     m = RELEASE_RE.match(release)
     if not m:
-        print(f"FAIL: RELEASE {release!r} does not match A9.3.1100 rule")
+        print(f"FAIL: RELEASE {release!r} does not match 1.0 rule")
         return 1
-    print(
-        f"RELEASE_LINE={m.group(1)}.{m.group(2)} Sprint={m.group(3)} "
-        f"Build={m.group(4)} Seq={m.group(5)}"
-    )
+    print(f"RELEASE_LINE={release}")
 
     man_path = ROOT / "DeployManifest.json"
     man = json.loads(stamp(man_path.read_text(encoding="utf-8"), release))
