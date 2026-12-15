@@ -77,10 +77,14 @@ def main() -> int:
         "jf rbdell",
         "gss-web-1",
         "ART_BASE               = 'gov/usps/eir1369'",
+        "gssweb/${env.RELEASE}",
     ):
         if needle not in jf:
             print(f"FAIL: Jenkinsfile missing {needle!r}")
             return 1
+    if "STRICT_RERUNNABLE" in jf or "Check scripts are re-runnable" in jf:
+        print("FAIL: SQL/re-runnable DB stages leaked into GSS Web Jenkinsfile")
+        return 1
     print("Jenkinsfile stages + Artifactory paths OK")
     print("PASS")
     return 0
