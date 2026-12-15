@@ -4,6 +4,7 @@
 // DB:  GIT gss-DevSecOps-Database, zip database+db-refresh, bundle 1369-gss
 // Web: GIT gss-web-1,              zip gssweb,                bundle 1369-gssweb
 // No SQL / Flyway / re-runnable stages.
+// SIT only: stamp/upload Deploy_Request_SIT.json. No TARGET_ENV choice. No DEV/CAT/PRD tickets.
 // Paste: docs/fixes/JENKINS-GSSWEB-PASTE-RELEASE.txt
 
 pipeline {
@@ -123,61 +124,10 @@ pipeline {
   "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
 }
 '''
-                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_DEV.json", text: '''{
-  "eir_number": "1369",
-  "rb_name": "1369-gssweb",
-  "rb_version": "@RELEASE@",
-  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
-  "target_env": "dev",
-  "deployment_components": [
-    {
-      "name": "app_gssweb",
-      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
-      "deploy_env": "REPLACE_WITH_NIT_DEV_DEPLOY_ENV",
-      "service_zone": ["REPLACE_WITH_NIT_DEV_SERVICE_ZONE"]
-    }
-  ],
-  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
-}
-'''
-                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_CAT.json", text: '''{
-  "eir_number": "1369",
-  "rb_name": "1369-gssweb",
-  "rb_version": "@RELEASE@",
-  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
-  "target_env": "cat",
-  "deployment_components": [
-    {
-      "name": "app_gssweb",
-      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
-      "deploy_env": "REPLACE_WITH_NIT_CAT_DEPLOY_ENV",
-      "service_zone": ["REPLACE_WITH_NIT_CAT_SERVICE_ZONE"]
-    }
-  ],
-  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
-}
-'''
-                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_PRD.json", text: '''{
-  "eir_number": "1369",
-  "rb_name": "1369-gssweb",
-  "rb_version": "@RELEASE@",
-  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
-  "target_env": "prd",
-  "deployment_components": [
-    {
-      "name": "app_gssweb",
-      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
-      "deploy_env": "REPLACE_WITH_NIT_PRD_DEPLOY_ENV",
-      "service_zone": ["REPLACE_WITH_NIT_PRD_SERVICE_ZONE"]
-    }
-  ],
-  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
-}
-'''
                 }
                 dir(env.KIT_DIR) {  // kit folder inside the workspace
                     script {
-                        def need = ['DeployManifest.json', 'Deploy_Requests']
+                        def need = ['DeployManifest.json', 'Deploy_Requests/Deploy_Request_SIT.json']
                         def missing = need.findAll { !fileExists(it) }
                         if (missing) {
                             bat 'echo Contents of %CD% & dir /b'
@@ -325,16 +275,16 @@ pipeline {
                             Set-Content target\\deploy_manifest.json -Encoding UTF8
                         Get-Content target\\deploy_manifest.json | ConvertFrom-Json | Out-Null
 
-                        # Stamp the version into the four request files. Job 3 (CAT/PRD, no Git access)
-                        # downloads them from Artifactory, so a CR can only promote a version that this build produced.
-                        Get-ChildItem 'Deploy_Requests' -Filter 'Deploy_Request_*.json' | ForEach-Object {
-                            $out = Join-Path 'target\\deploy_requests' $_.Name
-                            (Get-Content $_.FullName -Raw) -replace '@RELEASE@', $env:RELEASE |
-                                Set-Content $out -Encoding UTF8
-                            $r = Get-Content $out -Raw | ConvertFrom-Json
-                            if ($r.rb_version -ne $env:RELEASE) { throw "$($_.Name): rb_version must be $($env:RELEASE) (found $($r.rb_version))" }
-                            Write-Host "Request $($_.Name) stamped with $($env:RELEASE)"
-                        }
+                        # SIT only. Do not stamp DEV/CAT/PRD request files.
+                        $src = 'Deploy_Requests\\Deploy_Request_SIT.json'
+                        if (-not (Test-Path $src)) { throw "Missing $src" }
+                        $out = 'target\\deploy_requests\\Deploy_Request_SIT.json'
+                        (Get-Content $src -Raw) -replace '@RELEASE@', $env:RELEASE |
+                            Set-Content $out -Encoding UTF8
+                        $r = Get-Content $out -Raw | ConvertFrom-Json
+                        if ($r.rb_version -ne $env:RELEASE) { throw "Deploy_Request_SIT.json: rb_version must be $($env:RELEASE) (found $($r.rb_version))" }
+                        if ($r.target_env -ne 'sit') { throw "SIT only: target_env=$($r.target_env)" }
+                        Write-Host "Request Deploy_Request_SIT.json stamped with $($env:RELEASE) target_env=sit"
                     '''
                 }
             }
@@ -354,7 +304,7 @@ pipeline {
                             jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
                             jf rt ping --server-id=artifactory
                             jf rt upload "target\\gssweb.zip" "${env.ART_REPO}/${env.ART_BASE}/gssweb/${env.RELEASE}/gssweb-${env.RELEASE}.zip" || exit /b
-                            jf rt upload "target\\deploy_requests\\*.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/" --flat || exit /b
+                            jf rt upload "target\\deploy_requests\\Deploy_Request_SIT.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/" --flat || exit /b
                             jf rt upload "target\\deploy_manifest.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_manifest/${env.RELEASE}/deploy_manifest-${env.RELEASE}.json" || exit /b
                             jf rt build-publish
                         """
@@ -381,6 +331,24 @@ pipeline {
                         jf rbdell ${env.RB_NAME} ${env.RELEASE}
                         jf rbc ${env.RB_NAME} ${env.RELEASE} --spec=release-spec.json
                     """
+                }
+            }
+        }
+
+        stage('Deploy SIT') {
+            steps {
+                dir(env.KIT_DIR) {
+                    powershell '''
+                        $ErrorActionPreference = 'Stop'
+                        $req = 'target\\deploy_requests\\Deploy_Request_SIT.json'
+                        if (-not (Test-Path $req)) { throw "Deploy SIT: missing $req" }
+                        $r = Get-Content $req -Raw | ConvertFrom-Json
+                        if ($r.target_env -ne 'sit') { throw "Deploy SIT: target_env must be sit (found $($r.target_env))" }
+                        Write-Host "Deploy SIT only. rb_name=$($r.rb_name) rb_version=$($r.rb_version)"
+                        Write-Host "NIT Job Template: devops_deploy_batch_gss_sit_win"
+                        Write-Host "Artifactory request: $($env:ART_REPO)/$($env:ART_BASE)/deploy_requests/$($env:RELEASE)/Deploy_Request_SIT.json"
+                        Write-Host "This Windows MSBuild agent does not run Tower. Use the SIT request above with devops_deploy_batch_gss_sit_win. Do not use DEV/CAT/PRD templates."
+                    '''
                 }
             }
         }

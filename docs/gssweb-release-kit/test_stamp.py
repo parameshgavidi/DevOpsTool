@@ -18,6 +18,7 @@ STAGE_NAMES = [
     "Package GSS Web artifact + manifest",
     "Upload to Artifactory (release repo)",
     "Create Release Bundle",
+    "Deploy SIT",
 ]
 
 
@@ -75,12 +76,20 @@ def main() -> int:
         "gss-web-1",
         "ART_BASE               = 'gov/usps/eir1369'",
         "gssweb/${env.RELEASE}",
+        "Deploy_Request_SIT.json",
+        "devops_deploy_batch_gss_sit_win",
     ):
         if needle not in jf:
             print(f"FAIL: Jenkinsfile missing {needle!r}")
             return 1
     if "STRICT_RERUNNABLE" in jf or "Check scripts are re-runnable" in jf:
         print("FAIL: SQL/re-runnable DB stages leaked into GSS Web Jenkinsfile")
+        return 1
+    if "choice(name: 'TARGET_ENV'" in jf:
+        print("FAIL: multi-environment selector must not be in Jenkinsfile")
+        return 1
+    if "Deploy_Request_DEV.json" in jf or "Deploy_Request_CAT.json" in jf or "Deploy_Request_PRD.json" in jf:
+        print("FAIL: DEV/CAT/PRD request templates still in Jenkinsfile")
         return 1
     print("Jenkinsfile stages + Artifactory paths OK")
     print("PASS")
