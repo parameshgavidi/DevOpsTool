@@ -1,9 +1,11 @@
 // GSSWeb EBS Pipeline — classic Freestyle job as Pipeline.
 //
-// PASTE: docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC9.txt
+// PASTE (SNAPSHOT zip only): docs/fixes/JENKINS-GSSWEB-PASTE-CLASSIC9.txt
+// PASTE (DB-style release bundle): docs/fixes/JENKINS-GSSWEB-PASTE-RELEASE.txt
+//                               jenkins/Jenkinsfile.gss-web-release
 // Do NOT paste CLASSIC8.txt.
 // CLASSIC9 removes Sonar scan and Security Gate Check.
-// Stages: SCM → Build (MSBuild, no SonarScanner) → Artifactory.
+// Stages: SCM → Build (MSBuild, no SonarScanner) → Artifactory (snapshot).
 //
 // Classic Freestyle:
 //   git https://github.usps.gov/appdev/gss-web-1

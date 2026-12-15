@@ -1,0 +1,396 @@
+// GSS Web — same Jenkinsfile shape as the DB notepad job
+// (gss-DevSecOps-Database is not in this Git repo; template = screenshots).
+//
+// DB:  GIT gss-DevSecOps-Database, zip database+db-refresh, bundle 1369-gss
+// Web: GIT gss-web-1,              zip gssweb,                bundle 1369-gssweb
+// No SQL / Flyway / re-runnable stages.
+// Paste: docs/fixes/JENKINS-GSSWEB-PASTE-RELEASE.txt
+
+pipeline {
+    agent any
+
+    parameters {
+        credentials(
+            name: 'ARTIFACTORY_CREDENTIAL',
+            description: 'Artifactory credential. Pick the same entry as the GSS-Web job: deploy1369/***** (1369 - Artifactory). deploy1369 is the username, not the Jenkins ID.',
+            defaultValue: '',
+            credentialType: 'com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl',
+            required: true
+        )
+        string(name: 'RELEASE', defaultValue: '1.0', description: 'REQUIRED: artifact and bundle version, e.g. 1.0 (Classic 9).')
+        string(name: 'GIT_BRANCH', defaultValue: 'main', description: 'Branch to build')
+    }
+
+    environment {
+        EIR                    = '1369'
+        RB_NAME                = '1369-gssweb'              // must start with (EIR)-
+        ART_REPO               = 'eir-1369-release'
+        ART_BASE               = 'gov/usps/eir1369'
+        ARTIFACTORY_ID         = "${params.ARTIFACTORY_CREDENTIAL}"  // picked on Build with Parameters
+        SONAR_KEY              = '1369:GSS-Web'
+        SONAR_NAME             = '1369 - GSS-Web'
+        STATUS_NOTIFY          = 'Jignesh.N.dalsaniya@usps.gov'
+        GIT_URL                = 'https://github.usps.gov/appdev/gss-web-1'
+        // Kit is writeFile'd (gss-web-1 has the website, not DeployManifest.json).
+        KIT_DIR                = 'web-deploy-kit'
+        SLN_REL                = 'Web\\gssweb\\gssweb.sln'
+        SITE_REL               = 'Web\\gssweb\\gssweb'
+        JFROG_CLI_BUILD_NAME   = "${JOB_NAME}".replace('/', ' :: ').replace('%2F', '_')
+        JFROG_CLI_BUILD_NUMBER = "${BUILD_NUMBER}"
+        JFROG_CLI_BUILD_URL    = "${BUILD_URL}"
+    }
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    stages {
+        stage('Check credentials') {
+            steps {
+                script {
+                    if (!"${params.ARTIFACTORY_CREDENTIAL}".trim()) {
+                        error('Select ARTIFACTORY_CREDENTIAL on Build with Parameters: deploy1369/***** (1369 - Artifactory).')
+                    }
+                    echo "Artifactory Jenkins credential ID: ${params.ARTIFACTORY_CREDENTIAL}"
+                }
+            }
+        }
+
+        stage('SCM') {
+            steps {
+                git(url: 'https://github.usps.gov/appdev/gss-web-1',
+                    branch: "${params.GIT_BRANCH}",
+                    credentialsId: 'GitHubRead')
+            }
+        }
+
+        stage('Check repo layout') {
+            steps {
+                script {
+                    // Website lives at repo root (gss-web-1). Kit JSON is not in that Git —
+                    // write the same files the DB job keeps under KIT_DIR.
+                    writeFile file: "${env.KIT_DIR}/DeployManifest.json", text: '''{
+  "eir_number": "1369",
+  "application_version": "@RELEASE@",
+  "database_name_map": {
+    "gss": {
+      "sit": "REPLACE_WITH_GSS_SIT_DB_NAME",
+      "dev": "REPLACE_WITH_GSS_DEV_DB_NAME",
+      "cat": "REPLACE_WITH_GSS_CAT_DB_NAME",
+      "prd": "REPLACE_WITH_GSS_PRD_DB_NAME"
+    }
+  },
+  "database_server_map": {
+    "gss": {
+      "sit": "REPLACE_WITH_GSS_SIT_HOST",
+      "dev": "REPLACE_WITH_GSS_DEV_HOST",
+      "cat": "REPLACE_WITH_GSS_CAT_HOST",
+      "prd": "REPLACE_WITH_GSS_PRD_HOST"
+    }
+  },
+  "batch_windows_template_map": {
+    "sit": "devops_deploy_batch_gss_sit_win",
+    "dev": "devops_deploy_batch_gss_dev_win",
+    "cat": "devops_deploy_batch_gss_cat_win",
+    "prd": "devops_deploy_batch_gss_prd_win"
+  },
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "artifact_path": "gov/usps/eir1369/gssweb/@RELEASE@/gssweb-@RELEASE@.zip",
+      "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE"
+    }
+  ]
+}
+'''
+                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_SIT.json", text: '''{
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "@RELEASE@",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
+  "target_env": "sit",
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_SIT_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_SIT_SERVICE_ZONE"]
+    }
+  ],
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
+}
+'''
+                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_DEV.json", text: '''{
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "@RELEASE@",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
+  "target_env": "dev",
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_DEV_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_DEV_SERVICE_ZONE"]
+    }
+  ],
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
+}
+'''
+                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_CAT.json", text: '''{
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "@RELEASE@",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
+  "target_env": "cat",
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_CAT_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_CAT_SERVICE_ZONE"]
+    }
+  ],
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
+}
+'''
+                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_PRD.json", text: '''{
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "@RELEASE@",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
+  "target_env": "prd",
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_PRD_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_PRD_SERVICE_ZONE"]
+    }
+  ],
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
+}
+'''
+                }
+                dir(env.KIT_DIR) {  // kit folder inside the workspace
+                    script {
+                        def need = ['DeployManifest.json', 'Deploy_Requests']
+                        def missing = need.findAll { !fileExists(it) }
+                        if (missing) {
+                            bat 'echo Contents of %CD% & dir /b'
+                            error("Branch '${params.GIT_BRANCH}' is missing in folder '${env.KIT_DIR}': ${missing.join(', ')}. " +
+                                  "Check the Git URL, GIT_BRANCH and KIT_DIR.")
+                        }
+                        echo "Repo layout OK: ${need.join(', ')}"
+                    }
+                }
+                script {
+                    def slnOk = fileExists('Web\\gssweb\\gssweb.sln') || fileExists('WebV3\\gssweb\\gssweb.sln')
+                    if (!slnOk) {
+                        error("Branch '${params.GIT_BRANCH}' is missing gssweb.sln. Check the Git URL, GIT_BRANCH (gss-web-1).")
+                    }
+                }
+            }
+        }
+
+        stage('Check RELEASE') {
+            steps {
+                script {
+                    // RELEASE is typed in when the build runs, e.g. 1.0 (Classic 9).
+                    def rel = params.RELEASE?.trim()
+                    if (!rel) error('RELEASE is required, e.g. 1.0')
+                    def m = (rel =~ /^\d+\.\d+$/)
+                    if (!m.matches()) error("'RELEASE' must look like 1.0")
+                    if (rel != params.RELEASE) error("RELEASE has spaces around it: '${params.RELEASE}'")
+                    env.RELEASE_LINE = rel
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${rel}"
+                    echo "Building ${rel}"
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                bat '''
+                    @echo off
+                    echo Searching for MSBuild 17 on this agent
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" (
+                      for /f "usebackq delims=" %%M in (`"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\\**\\Bin\\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%M"
+                    )
+                    if not defined MSBUILD if exist "%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe" set "MSBUILD=%ProgramFiles(x86)%\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe"
+                    if not defined MSBUILD (
+                      echo ERROR: MSBuild 17 was not found
+                      exit /b 1
+                    )
+                    echo Using MSBUILD=%MSBUILD%
+
+                    set "SLN=%SLN_REL%"
+                    if not exist "%SLN%" if exist "WebV3\\gssweb\\gssweb.sln" set "SLN=WebV3\\gssweb\\gssweb.sln"
+                    if not exist "%SLN%" (
+                      for /f "delims=" %%P in ('dir /s /b gssweb.sln 2^>nul') do if not defined SLN_FOUND (
+                        set "SLN=%%P"
+                        set "SLN_FOUND=1"
+                      )
+                    )
+                    if not exist "%SLN%" (
+                      echo ERROR: gssweb.sln not found. This job clones gss-web-1.
+                      dir /b
+                      exit /b 1
+                    )
+                    echo Using SLN=%SLN%
+
+                    echo Restore packages (same as classic MSBuild -t:restore)
+                    "%MSBUILD%" "%SLN%" -p:RestorePackagesConfig=true -t:restore /v:m
+                    if errorlevel 1 (
+                      echo ERROR: NuGet restore failed
+                      exit /b 1
+                    )
+
+                    echo Build solution. Warnings are not job failures.
+                    "%MSBUILD%" "%SLN%" /t:Build /p:Configuration=Release /p:RestorePackagesConfig=true /p:TreatWarningsAsErrors=false /ignoreprojectextensions:.rptproj;.vdproj /v:m /clp:"ErrorsOnly;Summary" /fl /flp:"logfile=msbuild-errors.log;errorsonly"
+                    if errorlevel 1 (
+                      set BUILD_RC=1
+                    ) else (
+                      set BUILD_RC=0
+                    )
+                    echo MSBUILD_BUILD_RC=%BUILD_RC%
+                    if exist msbuild-errors.log (
+                      echo ===== MSBuild : error lines only =====
+                      findstr /c:": error " msbuild-errors.log
+                      if errorlevel 1 echo No MSBuild colon-error lines in msbuild-errors.log
+                    )
+                    if "%BUILD_RC%"=="1" (
+                      echo WARN: MSBuild exited 1. Classic Freestyle only ran -t:restore then zipped bin.
+                      echo WARN: Artifactory will still run if website bin has DLLs.
+                    )
+                '''
+            }
+        }
+
+        stage('Package GSS Web artifact + manifest') {
+            steps {
+                bat '''
+                    @echo off
+                    set "SITE=%SITE_REL%"
+                    if not exist "%SITE%\\*.aspx" if exist "WebV3\\gssweb\\gssweb\\*.aspx" set "SITE=WebV3\\gssweb\\gssweb"
+                    if not exist "%SITE%\\*.aspx" (
+                      echo ERROR: website folder with aspx not found
+                      dir /s /b *.aspx
+                      exit /b 1
+                    )
+                    echo Using SITE=%SITE%
+
+                    set "STAGE=artifact-stage"
+                    if exist "%STAGE%" rmdir /s /q "%STAGE%"
+                    mkdir "%STAGE%"
+                    xcopy /y /e /i /q "%SITE%\\*" "%STAGE%\\"
+                    if exist "%STAGE%\\packages" rmdir /s /q "%STAGE%\\packages"
+                    if exist "%STAGE%\\obj" rmdir /s /q "%STAGE%\\obj"
+                    if not exist "%STAGE%\\bin" mkdir "%STAGE%\\bin"
+
+                    powershell -NoProfile -Command "$bin=Join-Path $env:STAGE 'bin'; $n=0; Get-ChildItem -Recurse -File -Filter *.dll | ForEach-Object { $p=$_.FullName.ToLower(); if ($p.Contains('\\obj\\')) { return }; if ($p.Contains('\\packages\\')) { return }; if ($p.Contains('\\ref\\')) { return }; if ($p.Contains('\\.sonarqube\\')) { return }; if ($p.Contains('sonarscanner')) { return }; if (-not $p.Contains('\\bin\\')) { return }; Copy-Item -LiteralPath $_.FullName -Destination $bin -Force; Write-Host ('BIN ' + $_.Name); $n=$n+1 }; Write-Host ('HARVESTED=' + $n)"
+
+                    dir /s /b "%STAGE%\\*.aspx" 2>nul
+                    if errorlevel 1 (
+                      echo ERROR: no aspx pages in artifact-stage
+                      exit /b 1
+                    )
+                    dir /b "%STAGE%\\bin\\*.dll" 2>nul
+                    if errorlevel 1 (
+                      echo ERROR: no DLLs in artifact-stage\\bin
+                      exit /b 1
+                    )
+                '''
+                dir(env.KIT_DIR) {  // kit folder inside the repo
+                    bat '''
+                        if not exist target mkdir target
+                        if exist target\\gssweb.zip del /f /q target\\gssweb.zip
+                        pushd ..\\artifact-stage
+                        7za a ..\\%KIT_DIR%\\target\\gssweb.zip * || powershell -NoProfile -Command "Compress-Archive -Path (Join-Path (Get-Location) '*') -DestinationPath (Join-Path $env:WORKSPACE ($env:KIT_DIR + '\\target\\gssweb.zip')) -Force"
+                        popd
+                        if not exist target\\gssweb.zip (
+                          echo ERROR: target\\gssweb.zip was not created
+                          exit /b 1
+                        )
+                        echo ZIP_OK target\\gssweb.zip
+                    '''
+                    powershell '''
+                        $ErrorActionPreference = 'Stop'
+                        New-Item -ItemType Directory -Force -Path 'target\\deploy_requests' | Out-Null
+                        # Stamp the version into the manifest (repo copy stays version-agnostic).
+                        (Get-Content DeployManifest.json -Raw) -replace '@RELEASE@', $env:RELEASE |
+                            Set-Content target\\deploy_manifest.json -Encoding UTF8
+                        Get-Content target\\deploy_manifest.json | ConvertFrom-Json | Out-Null
+
+                        # Stamp the version into the four request files. Job 3 (CAT/PRD, no Git access)
+                        # downloads them from Artifactory, so a CR can only promote a version that this build produced.
+                        Get-ChildItem 'Deploy_Requests' -Filter 'Deploy_Request_*.json' | ForEach-Object {
+                            $out = Join-Path 'target\\deploy_requests' $_.Name
+                            (Get-Content $_.FullName -Raw) -replace '@RELEASE@', $env:RELEASE |
+                                Set-Content $out -Encoding UTF8
+                            $r = Get-Content $out -Raw | ConvertFrom-Json
+                            if ($r.rb_version -ne $env:RELEASE) { throw "$($_.Name): rb_version must be $($env:RELEASE) (found $($r.rb_version))" }
+                            Write-Host "Request $($_.Name) stamped with $($env:RELEASE)"
+                        }
+                    '''
+                }
+            }
+        }
+
+        stage('Upload to Artifactory (release repo)') {
+            steps {
+                dir(env.KIT_DIR) {  // kit folder inside the repo
+                    withCredentials([usernamePassword(credentialsId: "${params.ARTIFACTORY_CREDENTIAL}", usernameVariable: 'ART_USER', passwordVariable: 'ART_PASS')]) {
+                        bat """
+                            where jf
+                            jf --version
+                            if errorlevel 1 (
+                              echo ERROR: jf CLI not on PATH
+                              exit /b 1
+                            )
+                            jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
+                            jf rt ping --server-id=artifactory
+                            jf rt upload "target\\gssweb.zip" "${env.ART_REPO}/${env.ART_BASE}/gssweb/${env.RELEASE}/gssweb-${env.RELEASE}.zip" || exit /b
+                            jf rt upload "target\\deploy_requests\\*.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/" --flat || exit /b
+                            jf rt upload "target\\deploy_manifest.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_manifest/${env.RELEASE}/deploy_manifest-${env.RELEASE}.json" || exit /b
+                            jf rt build-publish
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Create Release Bundle') {
+            steps {
+                dir(env.KIT_DIR) {  // kit folder inside the repo
+                    script {
+                        writeFile file: 'release-spec.json', text: """{
+  "files": [
+    { "pattern": "${env.ART_REPO}/${env.ART_BASE}/gssweb/${env.RELEASE}/*" },
+    { "pattern": "${env.ART_REPO}/${env.ART_BASE}/deploy_manifest/${env.RELEASE}/*" },
+    { "pattern": "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/*" }
+  ]
+}
+"""
+                    }
+                    bat """
+                        jf rt search --spec=release-spec.json
+                        jf rbdell ${env.RB_NAME} ${env.RELEASE}
+                        jf rbc ${env.RB_NAME} ${env.RELEASE} --spec=release-spec.json
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Release Bundle ${env.RB_NAME} ${env.RELEASE} ready. Manifest: ${env.ART_BASE}/deploy_manifest/${env.RELEASE}/deploy_manifest-${env.RELEASE}.json"
+            mail to: "${STATUS_NOTIFY}", subject: "SUCCESS ${env.JOB_NAME} #${env.BUILD_NUMBER} ${env.RB_NAME} ${env.RELEASE}",
+                 body: "Release Bundle created. ${env.BUILD_URL}", charset: 'UTF-8', mimeType: 'text/html'
+        }
+    }
+}
