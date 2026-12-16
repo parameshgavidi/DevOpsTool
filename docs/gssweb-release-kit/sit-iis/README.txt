@@ -1,10 +1,4 @@
-SIT IIS deployment package (separate Artifactory folder from the website zip).
+SIT-IIS-Deployment-Package.zip only.
 
-Website zip (GSSWebBuild):
-  eir-1369-release/gov/usps/eir1369/application/gssweb/<RELEASE>/gssweb-<RELEASE>.zip
-
-This package:
-  eir-1369-release/gov/usps/eir1369/application/sit-iis/<RELEASE>/SIT-IIS-Deployment-Package-<RELEASE>.zip
-
-Do not mix this zip into application/gssweb. Scripts and JSON inside the zip
-are NIT/IIS helpers (stop, backup, copy, start, validate, rollback).
+This folder holds the zip. It is not deployed, not uploaded by GSSWebBuild,
+and not part of release bundle 1369-gssweb.
