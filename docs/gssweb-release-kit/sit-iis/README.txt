@@ -1,4 +1,4 @@
-SIT-IIS-Deployment-Package.zip only.
+Reference only: SIT-IIS-Deployment-Package.zip
 
-This folder holds the zip. It is not deployed, not uploaded by GSSWebBuild,
-and not part of release bundle 1369-gssweb.
+Not used by any Jenkinsfile. Not GSSWebBuild. Not GSSWebDeploy_DEV_SIT.
+Not uploaded to Artifactory. Not in release bundle 1369-gssweb.
