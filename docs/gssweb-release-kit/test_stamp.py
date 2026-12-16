@@ -76,6 +76,8 @@ def main() -> int:
         "gss-web-1",
         "ART_BASE               = 'gov/usps/eir1369'",
         "application/gssweb",
+        "application/sit-iis",
+        "SIT-IIS-Deployment-Package",
         "Deploy_Request_SIT.json",
         "devops_deploy_batch_gss_sit_win",
         "Type RELEASE on Build with Parameters",

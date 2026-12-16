@@ -37,6 +37,8 @@ WHAT GSS WEB GETS (this paste)
   Repo:    eir-1369-release   (not eir-1369-snapshot)
   Zip:     gov/usps/eir1369/application/gssweb/<RELEASE>/gssweb-<RELEASE>.zip
            (same version-folder pattern as database/<RELEASE>/database-<RELEASE>.zip)
+  IIS pkg: gov/usps/eir1369/application/sit-iis/<RELEASE>/SIT-IIS-Deployment-Package-<RELEASE>.zip
+           (separate folder from the website zip; kit: docs/gssweb-release-kit/sit-iis/)
   Manifest:gov/usps/eir1369/deploy_manifest/<RELEASE>/deploy_manifest-<RELEASE>.json
   Requests:gov/usps/eir1369/deploy_requests/<RELEASE>/Deploy_Request_*.json
   Bundle:  1369-gssweb
