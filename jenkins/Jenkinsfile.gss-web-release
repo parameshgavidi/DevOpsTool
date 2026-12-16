@@ -18,7 +18,7 @@ pipeline {
             credentialType: 'com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl',
             required: true
         )
-        string(name: 'RELEASE', defaultValue: 'A9.3.0001', description: 'REQUIRED: artifact and bundle version, e.g. A9.3.0001 (same shape as the DB job).')
+        string(name: 'RELEASE', defaultValue: '', description: 'REQUIRED: type the version this run (zip folder, manifest, and bundle). Example: A9.3.0001 or 1.0')
         string(name: 'GIT_BRANCH', defaultValue: 'main', description: 'Branch to build')
     }
 
@@ -151,12 +151,13 @@ pipeline {
         stage('Check RELEASE') {
             steps {
                 script {
-                    // RELEASE is typed at Build with Parameters, e.g. A9.3.0001 (DB job) or 1.0.
+                    // RELEASE is whatever you type on this build. Zip, recipe, and bundle use it.
                     def rel = params.RELEASE?.trim()
-                    if (!rel) error('RELEASE is required, e.g. A9.3.0001')
-                    def m = (rel =~ /^(A\d+\.\d+\.\d+|\d+\.\d+)$/)
-                    if (!m.matches()) error("'RELEASE' must look like A9.3.0001 (or 1.0)")
+                    if (!rel) error('Type RELEASE on Build with Parameters (example A9.3.0001).')
                     if (rel != params.RELEASE) error("RELEASE has spaces around it: '${params.RELEASE}'")
+                    if (rel.contains('/') || rel.contains('\\') || rel.contains('..')) {
+                        error("RELEASE cannot contain / \\ or .. : '${rel}'")
+                    }
                     env.RELEASE_LINE = rel
                     currentBuild.displayName = "#${env.BUILD_NUMBER} ${rel}"
                     echo "Building ${rel}"
