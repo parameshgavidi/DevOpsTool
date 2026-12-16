@@ -35,7 +35,8 @@ WHAT GSS WEB GETS (this paste)
 ------------------------------
   Git:     github.usps.gov/appdev/gss-web-1
   Repo:    eir-1369-release   (not eir-1369-snapshot)
-  Zip:     gov/usps/eir1369/gssweb/<RELEASE>/gssweb-<RELEASE>.zip
+  Zip:     gov/usps/eir1369/application/gssweb/<RELEASE>/gssweb-<RELEASE>.zip
+           (same version-folder pattern as database/<RELEASE>/database-<RELEASE>.zip)
   Manifest:gov/usps/eir1369/deploy_manifest/<RELEASE>/deploy_manifest-<RELEASE>.json
   Requests:gov/usps/eir1369/deploy_requests/<RELEASE>/Deploy_Request_*.json
   Bundle:  1369-gssweb
@@ -88,7 +89,7 @@ END PASTE
 CONFIRM
 -------
   [ ] Zip is NOT under eir-1369-snapshot / ... / 1.0-SNAPSHOT
-  [ ] Zip is under eir-1369-release / gov/usps/eir1369/gssweb/<RELEASE>/
+  [ ] Zip is under eir-1369-release / gov/usps/eir1369/application/gssweb/<RELEASE>/
   [ ] deploy_manifest-<RELEASE>.json application_version equals RELEASE
   [ ] rb_version in each Deploy_Request_*.json equals RELEASE
   [ ] Release bundle 1369-gssweb version RELEASE exists

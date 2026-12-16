@@ -26,7 +26,7 @@
   "deployment_components": [
     {
       "name": "app_gssweb",
-      "artifact_path": "gov/usps/eir1369/gssweb/@RELEASE@/gssweb-@RELEASE@.zip",
+      "artifact_path": "gov/usps/eir1369/application/gssweb/@RELEASE@/gssweb-@RELEASE@.zip",
       "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE"
     }
   ]

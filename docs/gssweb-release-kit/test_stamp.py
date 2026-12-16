@@ -40,7 +40,7 @@ def main() -> int:
         print("FAIL: application_version")
         return 1
     path = man["deployment_components"][0]["artifact_path"]
-    expect = f"gov/usps/eir1369/gssweb/{release}/gssweb-{release}.zip"
+    expect = f"gov/usps/eir1369/application/gssweb/{release}/gssweb-{release}.zip"
     if path != expect:
         print(f"FAIL: artifact_path {path}")
         return 1
@@ -75,7 +75,7 @@ def main() -> int:
         "jf rbdell",
         "gss-web-1",
         "ART_BASE               = 'gov/usps/eir1369'",
-        "gssweb/${env.RELEASE}",
+        "application/gssweb",
         "Deploy_Request_SIT.json",
         "devops_deploy_batch_gss_sit_win",
     ):
