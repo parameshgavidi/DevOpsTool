@@ -1,0 +1,195 @@
+// GSS Web deploy — same shape as DB job Deploy_DEV_SIT
+// (Applications / 1369 - GSS / GSS_DB_DevSecOps / Jenkins_Pipelines / Deploy_DEV_SIT).
+//
+// DB:  git gss-database, Deploy_Request_${ENVIRONMENT}.json, runDeployPipeline
+// Web: no SQL. Component app_gssweb only. Bundle 1369-gssweb.
+// Version: type RELEASE_OVERRIDE (same idea as the DB box). No release.json on gss-web-1.
+//
+// Create this job in the SAME Jenkins folder as Deploy_DEV_SIT so
+// runDeployPipeline (shared library) is already loaded.
+// Paste: docs/fixes/JENKINS-GSSWEB-PASTE-DEPLOY.txt
+//
+// Copy ARTIFACTORY_ID and ANSIBLE_ID from the DB Deploy_DEV_SIT job if they differ.
+
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ['DEV', 'SIT'],
+            description: 'Runs Deploy_Request_<ENVIRONMENT>.json (DEV or SIT only; CAT/PRD stay on a CR job)'
+        )
+        string(
+            name: 'RELEASE_OVERRIDE',
+            defaultValue: '',
+            description: 'REQUIRED for GSS Web. Bundle version from GSSWebBuild, e.g. A9.3.0001. Stamps @RELEASE@ in the request.'
+        )
+        booleanParam(
+            name: 'BYPASS_PLAYBOOKS',
+            defaultValue: true,
+            description: 'Dry run: show templates/extra_vars only, do not call Ansible. Untick after a clean dry run.'
+        )
+    }
+
+    environment {
+        EIR              = '1369'
+        RB_NAME          = '1369-gssweb'
+        ART_REPO         = 'eir-1369-release'
+        ART_BASE         = 'gov/usps/eir1369'
+        // Copy these two IDs from Deploy_DEV_SIT if your folder uses different names.
+        ARTIFACTORY_ID   = '1369 - Artifactory'
+        ANSIBLE_ID       = 'ucd_1369_ebs'
+        COMPONENT_ENVS   = 'app_gssweb:dev,sit'
+        KIT_DIR          = 'web-deploy-kit'
+    }
+
+    options {
+        timestamps()
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    stages {
+        stage('Get Deploy Request') {
+            steps {
+                script {
+                    // gss-web-1 has the website, not Deploy_Requests. Same writeFile as GSSWebBuild.
+                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_SIT.json", text: '''{
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "@RELEASE@",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
+  "target_env": "sit",
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_SIT_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_SIT_SERVICE_ZONE"]
+    }
+  ],
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
+}
+'''
+                    writeFile file: "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_DEV.json", text: '''{
+  "eir_number": "1369",
+  "rb_name": "1369-gssweb",
+  "rb_version": "@RELEASE@",
+  "rb_manifest_location": "gov/usps/eir1369/deploy_manifest/@RELEASE@/deploy_manifest-@RELEASE@.json",
+  "target_env": "dev",
+  "deployment_components": [
+    {
+      "name": "app_gssweb",
+      "manifest_name": "REPLACE_WITH_NIT_MANIFEST_NAME",
+      "deploy_env": "REPLACE_WITH_NIT_DEV_DEPLOY_ENV",
+      "service_zone": ["REPLACE_WITH_NIT_DEV_SERVICE_ZONE"]
+    }
+  ],
+  "to_addr": "REPLACE_WITH_GSS_TEAM_EMAIL"
+}
+'''
+                    def file = "${env.KIT_DIR}/Deploy_Requests/Deploy_Request_${params.ENVIRONMENT}.json"
+                    if (!fileExists(file)) {
+                        error("Request file not found: ${file}")
+                    }
+                    env.REQUEST_FILE = file
+                    env.REQUEST_TEXT = readFile(file: file, encoding: 'UTF-8')
+                    echo "Using ${file}"
+                }
+            }
+        }
+
+        stage('Validate DEPLOY_REQUEST') {
+            steps {
+                script {
+                    // DB job: empty RELEASE_OVERRIDE → A<release>.00<sprint><build> from release.json.
+                    // GSS Web: type RELEASE_OVERRIDE every run (same string as GSSWebBuild RELEASE).
+                    def rel = params.RELEASE_OVERRIDE?.trim()
+                    if (!rel) {
+                        error('Type RELEASE_OVERRIDE (example A9.3.0001). GSS Web has no release.json.')
+                    }
+                    if (rel.contains('/') || rel.contains('\\') || rel.contains('..')) {
+                        error("RELEASE_OVERRIDE cannot contain / \\ or .. : '${rel}'")
+                    }
+                    echo "Version from RELEASE_OVERRIDE: ${rel}"
+
+                    def req = readJSON text: env.REQUEST_TEXT.replace('@RELEASE@', rel)
+                    if ("${req.rb_version}" != rel) {
+                        error("${env.REQUEST_FILE} has rb_version '${req.rb_version}'. Keep @RELEASE@ in the file so the version comes from RELEASE_OVERRIDE.")
+                    }
+                    if (req.target_env != params.ENVIRONMENT.toLowerCase()) {
+                        error("${env.REQUEST_FILE} has target_env '${req.target_env}', but ENVIRONMENT is ${params.ENVIRONMENT}")
+                    }
+
+                    def errors = []
+                    ['eir_number', 'rb_name', 'rb_version', 'rb_manifest_location', 'target_env', 'to_addr'].each { k ->
+                        if (!req[k]) errors << "Missing top-level field: ${k}"
+                    }
+                    if (req.eir_number && "${req.eir_number}" != "${env.EIR}") {
+                        errors << "eir_number ${req.eir_number} != ${env.EIR}"
+                    }
+                    if (req.target_env && !(req.target_env in ['dev', 'sit'])) {
+                        errors << "target_env '${req.target_env}' not allowed here (dev/sit only; CAT/PRD go through a CR)"
+                    }
+                    if (req.rb_name && !req.rb_name.startsWith("${env.EIR}-")) {
+                        errors << "rb_name '${req.rb_name}' must start with ${env.EIR}-"
+                    }
+                    if (req.rb_name && req.rb_name != env.RB_NAME) {
+                        errors << "rb_name '${req.rb_name}' must be ${env.RB_NAME}"
+                    }
+                    if (req.rb_version && req.rb_manifest_location && !req.rb_manifest_location.contains("/${req.rb_version}/")) {
+                        errors << "rb_manifest_location does not contain version ${req.rb_version}"
+                    }
+                    if (!req.deployment_components) errors << 'deployment_components is empty'
+
+                    def compEnvs = [:]
+                    env.COMPONENT_ENVS.split(';').each { def p = it.split(':'); compEnvs[p[0].trim()] = p[1].split(',').collect { it.trim() } }
+
+                    req.deployment_components.each { c ->
+                        if (c.name != c.name?.trim()) errors << "Component name has leading/trailing spaces: '${c.name}'"
+                        if (!compEnvs.containsKey(c.name)) {
+                            errors << "Unknown component '${c.name}'"
+                        } else if (!(req.target_env in compEnvs[c.name])) {
+                            errors << "'${c.name}' does not exist in ${req.target_env.toUpperCase()} (only ${compEnvs[c.name].join(',')})"
+                        }
+                        if (c.name?.startsWith('db_')) {
+                            errors << "DB component '${c.name}' does not belong on the GSS Web deploy job"
+                        }
+                    }
+
+                    def names = req.deployment_components*.name
+                    if (!names.contains('app_gssweb')) errors << "deployment_components must include app_gssweb"
+                    if (names.size() != 1 || names[0] != 'app_gssweb') {
+                        errors << "GSS Web deploy is app_gssweb only (found ${names})"
+                    }
+
+                    if (errors) error("DEPLOY_REQUEST invalid:\n - " + errors.join('\n - '))
+
+                    env.EFFECTIVE_REQUEST = writeJSON(returnText: true, json: req)
+                    env.RUN_MODE = 'DEPLOY ONLY'
+                    def tpl = (req.target_env == 'sit') ? 'devops_deploy_batch_gss_sit_win' : 'devops_deploy_batch_gss_dev_win'
+                    echo "NIT Job Template (from recipe map): ${tpl}"
+                    echo "Effective DEPLOY_REQUEST (${env.RUN_MODE}):\n${env.EFFECTIVE_REQUEST}"
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${req.target_env.toUpperCase()} ${req.rb_name} ${req.rb_version}"
+                    currentBuild.description = "${req.target_env.toUpperCase()} | ${env.RUN_MODE} | ${req.rb_name} ${req.rb_version}" + (params.BYPASS_PLAYBOOKS ? ' | DRY RUN' : '')
+                }
+            }
+        }
+
+        stage('Deploy GSS Web') {
+            steps {
+                script {
+                    def results = runDeployPipeline(
+                        bypassPlaybooks: params.BYPASS_PLAYBOOKS,
+                        deployRequest: env.EFFECTIVE_REQUEST,
+                        artifactoryID: env.ARTIFACTORY_ID,
+                        ansibleID: env.ANSIBLE_ID
+                    )
+                    echo "runDeployPipeline results: ${results}"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,133 @@
+================================================================================
+GSSWEB JENKINS — DEPLOY LIKE DB Deploy_DEV_SIT
+File: docs/fixes/JENKINS-GSSWEB-PASTE-DEPLOY.txt
+
+Use THIS file for a new GSS Web deploy job. It matches the DB pipeline
+you attached (Deploy_DEV_SIT under GSS_DB_DevSecOps / Jenkins_Pipelines).
+
+This is NOT GSSWebBuild (that job only zips + uploads + release bundle).
+This is the next job: take the SIT/DEV request and call runDeployPipeline.
+
+Pipeline source (same script as START PASTE):
+
+  jenkins/Jenkinsfile.gss-web-deploy
+================================================================================
+
+
+WHAT THE DB JOB DID (keep Deploy_DEV_SIT as-is)
+-----------------------------------------------
+  Job:     Applications / 1369 - GSS / GSS_DB_DevSecOps / Jenkins_Pipelines / Deploy_DEV_SIT
+  Pattern: Sample 2 "Deploy Only"
+  Git:     Deploy_Requests/Deploy_Request_<ENVIRONMENT>.json from the database repo
+  Params:  ENVIRONMENT (DEV/SIT), RELEASE_OVERRIDE, GIT_BRANCH, SKIP_REFRESH, BYPASS_PLAYBOOKS
+  Version: empty RELEASE_OVERRIDE → release.json  A<release>.00<sprint><build>
+           typed RELEASE_OVERRIDE → that older bundle (e.g. A9.3.0011)
+  Call:    runDeployPipeline(bypassPlaybooks, deployRequest, artifactoryID, ansibleID)
+  First run: BYPASS_PLAYBOOKS=true  (prints template + extra_vars, no Ansible)
+
+
+WHAT GSS WEB GETS (this paste)
+------------------------------
+  New job name (create as a sibling of Deploy_DEV_SIT so the shared library loads):
+
+    GSSWebDeploy_DEV_SIT
+    Folder: same Jenkins folder as Deploy_DEV_SIT
+
+  Params:
+    ENVIRONMENT         DEV or SIT
+    RELEASE_OVERRIDE    type the GSSWebBuild RELEASE (e.g. A9.3.0001). Required.
+    BYPASS_PLAYBOOKS    true first (dry run)
+
+  No SKIP_REFRESH (that is db_refresh). No GIT_BRANCH (requests are writeFile'd).
+  No CAT/PRD (same as the DB DEV/SIT job).
+
+  Request JSON: Deploy_Request_DEV.json / Deploy_Request_SIT.json
+  Bundle:       1369-gssweb
+  Component:    app_gssweb only
+  Zip (from GSSWebBuild):
+    eir-1369-release/gov/usps/eir1369/application/gssweb/<RELEASE>/gssweb-<RELEASE>.zip
+  Manifest:
+    gov/usps/eir1369/deploy_manifest/<RELEASE>/deploy_manifest-<RELEASE>.json
+
+  NIT templates (from the recipe map; NIT fills service_zone):
+    DEV = devops_deploy_batch_gss_dev_win
+    SIT = devops_deploy_batch_gss_sit_win
+
+
+REQUIRED BEFORE YOU PASTE
+-------------------------
+1. GSSWebBuild already created the release bundle 1369-gssweb for that RELEASE.
+2. Plugin: Pipeline Utility Steps (readJSON / writeJSON) — same as the DB job.
+3. Shared library that provides runDeployPipeline — inherit it by putting
+   this job in the SAME folder as Deploy_DEV_SIT. Do not invent a library name.
+4. Copy from Deploy_DEV_SIT Configure → Pipeline:
+     ARTIFACTORY_ID   (screenshot sample was deploy_artifactory_1234; GSS uses 1369)
+     ANSIBLE_ID       ucd_1369_ebs
+   If the DB job's IDs differ, edit those two lines in the pasted script.
+5. NIT still owns REPLACE_WITH_* in the request (manifest_name, deploy_env,
+   service_zone, to_addr). Dry run shows what Tower would get.
+
+
+HOW TO CREATE THE JOB
+---------------------
+1. Jenkins → same folder as Deploy_DEV_SIT → New Item
+   Name: GSSWebDeploy_DEV_SIT
+   Type: Pipeline. Copy from Deploy_DEV_SIT if that copies folder libraries.
+2. Description (optional):
+     Deploy GSS Web to DEV / SIT (Sample 2 "Deploy Only" pattern)
+     Run with BYPASS_PLAYBOOKS=true first: it prints the template and extra_vars.
+3. Discard old builds: Log Rotation (same as the screenshot).
+4. Pipeline definition: Pipeline script
+5. Groovy Sandbox CHECKED
+6. Open jenkins/Jenkinsfile.gss-web-deploy
+7. Copy from  pipeline {  through the last  }
+8. Paste. Save.
+
+
+HOW TO RUN
+----------
+1. Build with Parameters
+     ENVIRONMENT         SIT   (or DEV)
+     RELEASE_OVERRIDE    A9.3.0001     (must match GSSWebBuild RELEASE)
+     BYPASS_PLAYBOOKS    ticked
+2. Console should show:
+     Version from RELEASE_OVERRIDE: A9.3.0001
+     Effective DEPLOY_REQUEST (DEPLOY ONLY)
+     runDeployPipeline results: ...
+   With bypass=true this must NOT call Ansible.
+3. Untick BYPASS_PLAYBOOKS only after NIT placeholders are real and dry run looks right.
+
+
+WHAT THIS JOB DOES NOT DO
+-------------------------
+  MSBuild / zip / jf rbc          → GSSWebBuild
+  db_refresh / Flyway / SQL       → Deploy_DEV_SIT (database)
+  CAT / PRD                       → CR path, not this job
+  IIS copy from the Jenkins agent → Tower / runDeployPipeline only
+
+
+STAGES
+------
+  Get Deploy Request
+  Validate DEPLOY_REQUEST
+  Deploy GSS Web
+
+
+CREDENTIALS / IDs TO VERIFY ON THE DB JOB
+-----------------------------------------
+Open Deploy_DEV_SIT → Configure → Pipeline and copy:
+
+  environment {
+    ARTIFACTORY_ID   = '........'     // Jenkins credential ID for Artifactory
+    ANSIBLE_ID       = 'ucd_1369_ebs' // UCD_1369_EBS / Tower
+  }
+
+Paste those strings into jenkins/Jenkinsfile.gss-web-deploy before Save
+if they are not already  '1369 - Artifactory'  and  'ucd_1369_ebs'.
+
+
+START PASTE
+-----------
+Copy the entire contents of jenkins/Jenkinsfile.gss-web-deploy
+(from  pipeline {  to the last  } ).
+================================================================================
