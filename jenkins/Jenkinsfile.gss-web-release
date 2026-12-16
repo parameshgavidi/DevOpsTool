@@ -2,7 +2,7 @@
 // (gss-DevSecOps-Database is not in this Git repo; template = screenshots).
 //
 // DB:  GIT gss-DevSecOps-Database, zip database+db-refresh, bundle 1369-gss
-// Web: GIT gss-web-1,              zip gssweb,                bundle 1369-gssweb
+// Web: GIT gss-web-1, zip application/gssweb/{RELEASE}/, bundle 1369-gssweb
 // No SQL / Flyway / re-runnable stages.
 // SIT only: stamp/upload Deploy_Request_SIT.json. No TARGET_ENV choice. No DEV/CAT/PRD tickets.
 // Paste: docs/fixes/JENKINS-GSSWEB-PASTE-RELEASE.txt
@@ -27,6 +27,8 @@ pipeline {
         RB_NAME                = '1369-gssweb'              // must start with (EIR)-
         ART_REPO               = 'eir-1369-release'
         ART_BASE               = 'gov/usps/eir1369'
+        // Zip layout matches DB (component/{RELEASE}/name-{RELEASE}.zip) under application/.
+        ART_APP                = 'application/gssweb'
         ARTIFACTORY_ID         = "${params.ARTIFACTORY_CREDENTIAL}"  // picked on Build with Parameters
         SONAR_KEY              = '1369:GSS-Web'
         SONAR_NAME             = '1369 - GSS-Web'
@@ -101,7 +103,7 @@ pipeline {
   "deployment_components": [
     {
       "name": "app_gssweb",
-      "artifact_path": "gov/usps/eir1369/gssweb/@RELEASE@/gssweb-@RELEASE@.zip",
+      "artifact_path": "gov/usps/eir1369/application/gssweb/@RELEASE@/gssweb-@RELEASE@.zip",
       "deployment_type": "REPLACE_WITH_NIT_DEPLOYMENT_TYPE"
     }
   ]
@@ -303,7 +305,7 @@ pipeline {
                             )
                             jf config add artifactory --overwrite --url=https://artifactory.usps.gov --user=%ART_USER% --password="%ART_PASS%"
                             jf rt ping --server-id=artifactory
-                            jf rt upload "target\\gssweb.zip" "${env.ART_REPO}/${env.ART_BASE}/gssweb/${env.RELEASE}/gssweb-${env.RELEASE}.zip" || exit /b
+                            jf rt upload "target\\gssweb.zip" "${env.ART_REPO}/${env.ART_BASE}/${env.ART_APP}/${env.RELEASE}/gssweb-${env.RELEASE}.zip" || exit /b
                             jf rt upload "target\\deploy_requests\\Deploy_Request_SIT.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/" --flat || exit /b
                             jf rt upload "target\\deploy_manifest.json" "${env.ART_REPO}/${env.ART_BASE}/deploy_manifest/${env.RELEASE}/deploy_manifest-${env.RELEASE}.json" || exit /b
                             jf rt build-publish
@@ -319,7 +321,7 @@ pipeline {
                     script {
                         writeFile file: 'release-spec.json', text: """{
   "files": [
-    { "pattern": "${env.ART_REPO}/${env.ART_BASE}/gssweb/${env.RELEASE}/*" },
+    { "pattern": "${env.ART_REPO}/${env.ART_BASE}/${env.ART_APP}/${env.RELEASE}/*" },
     { "pattern": "${env.ART_REPO}/${env.ART_BASE}/deploy_manifest/${env.RELEASE}/*" },
     { "pattern": "${env.ART_REPO}/${env.ART_BASE}/deploy_requests/${env.RELEASE}/*" }
   ]
