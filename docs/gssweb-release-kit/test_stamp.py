@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-RELEASE_RE = re.compile(r"^(A\d+\.\d+\.\d+|\d+\.\d+)$")
+RELEASE_RE = re.compile(r"^[^/\\\s]+$")
 STAGE_NAMES = [
     "Check credentials",
     "SCM",
@@ -29,8 +29,8 @@ def stamp(text: str, release: str) -> str:
 def main() -> int:
     release = sys.argv[1] if len(sys.argv) > 1 else "A9.3.0001"
     m = RELEASE_RE.match(release)
-    if not m:
-        print(f"FAIL: RELEASE {release!r} does not match A9.3.0001 or 1.0")
+    if not m or ".." in release:
+        print(f"FAIL: RELEASE {release!r} is empty or has / \\ space")
         return 1
     print(f"RELEASE_LINE={release}")
 
@@ -78,13 +78,16 @@ def main() -> int:
         "application/gssweb",
         "Deploy_Request_SIT.json",
         "devops_deploy_batch_gss_sit_win",
-        "defaultValue: 'A9.3.0001'",
+        "Type RELEASE on Build with Parameters",
     ):
         if needle not in jf:
             print(f"FAIL: Jenkinsfile missing {needle!r}")
             return 1
     if "STRICT_RERUNNABLE" in jf or "Check scripts are re-runnable" in jf:
         print("FAIL: SQL/re-runnable DB stages leaked into GSS Web Jenkinsfile")
+        return 1
+    if "must look like" in jf:
+        print("FAIL: RELEASE must not be locked to A9.3.0001 or 1.0")
         return 1
     if "choice(name: 'TARGET_ENV'" in jf:
         print("FAIL: multi-environment selector must not be in Jenkinsfile")

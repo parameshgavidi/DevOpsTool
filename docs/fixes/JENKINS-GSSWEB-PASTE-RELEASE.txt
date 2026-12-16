@@ -40,7 +40,7 @@ WHAT GSS WEB GETS (this paste)
   Manifest:gov/usps/eir1369/deploy_manifest/<RELEASE>/deploy_manifest-<RELEASE>.json
   Requests:gov/usps/eir1369/deploy_requests/<RELEASE>/Deploy_Request_*.json
   Bundle:  1369-gssweb
-  RELEASE: A9.3.0001 (same version shape as the DB job; type it on Build with Parameters)
+  RELEASE: typed each build (A9.3.0001, 1.0, A9.3.1100, …). Not locked in the Jenkinsfile.
   Build:   CLASSIC9 MSBuild (no Sonar, no security_gate)
 
 Do not overwrite the DB zip folders (database / db-refresh).
@@ -58,11 +58,11 @@ HOW TO PASTE
 5. Groovy Sandbox CHECKED. Save.
 6. Build with Parameters:
      ARTIFACTORY_CREDENTIAL  same as DB (deploy1369 / 1369 - Artifactory)
-     RELEASE                 A9.3.0001
+     RELEASE                 type this run (example A9.3.0001)
      GIT_BRANCH              main
 7. Console should show ZIP_OK, three jf rt upload success, then
-   jf rbc 1369-gssweb A9.3.0001
-8. Artifactory tree: eir-1369-release / gov / usps / eir1369 / application / gssweb / A9.3.0001
+   jf rbc 1369-gssweb <RELEASE>
+8. Artifactory tree: eir-1369-release / gov / usps / eir1369 / application / gssweb / <RELEASE>
 
 
 STAGES
