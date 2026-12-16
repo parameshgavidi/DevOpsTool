@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-RELEASE_RE = re.compile(r"^\d+\.\d+$")
+RELEASE_RE = re.compile(r"^(A\d+\.\d+\.\d+|\d+\.\d+)$")
 STAGE_NAMES = [
     "Check credentials",
     "SCM",
@@ -27,10 +27,10 @@ def stamp(text: str, release: str) -> str:
 
 
 def main() -> int:
-    release = sys.argv[1] if len(sys.argv) > 1 else "1.0"
+    release = sys.argv[1] if len(sys.argv) > 1 else "A9.3.0001"
     m = RELEASE_RE.match(release)
     if not m:
-        print(f"FAIL: RELEASE {release!r} does not match 1.0 rule")
+        print(f"FAIL: RELEASE {release!r} does not match A9.3.0001 or 1.0")
         return 1
     print(f"RELEASE_LINE={release}")
 
@@ -78,6 +78,7 @@ def main() -> int:
         "application/gssweb",
         "Deploy_Request_SIT.json",
         "devops_deploy_batch_gss_sit_win",
+        "defaultValue: 'A9.3.0001'",
     ):
         if needle not in jf:
             print(f"FAIL: Jenkinsfile missing {needle!r}")
